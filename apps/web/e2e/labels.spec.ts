@@ -7,6 +7,7 @@ import {
   settled,
   settledScreenshot,
   swipeLeft,
+  tapOpenRow,
   ticketRow,
 } from './helpers';
 
@@ -24,28 +25,6 @@ async function height(locator: Locator): Promise<number> {
   await settled(locator);
 
   return (await locator.boundingBox())!.height;
-}
-
-// The row's spring moves it from script, which `settled` doesn't see, so its place is compared
-// across two frames.
-const standsStill = (row: Locator): Promise<boolean> =>
-  row.evaluate(
-    (element) =>
-      new Promise<boolean>((resolve) => {
-        const left = element.getBoundingClientRect().left;
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => resolve(element.getBoundingClientRect().left === left)),
-        );
-      }),
-  );
-
-// A tap where a person's finger lands: on the part of the open row still on screen, once it has
-// opened. A click on the row's button first scrolled it into view, half of it being off the left
-// edge, and a scroll closes an open row, so the click then opened the ticket (PT-288).
-async function tapOpenRow(page: Page, row: Locator): Promise<void> {
-  await expect.poll(() => standsStill(row)).toBe(true);
-  const box = (await row.locator('xpath=ancestor::*[@data-swipe-row][1]').boundingBox())!;
-  await page.touchscreen.tap(box.x + 16, box.y + box.height / 2);
 }
 
 async function makeBugLabel(page: Page): Promise<void> {

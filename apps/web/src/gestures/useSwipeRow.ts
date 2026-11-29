@@ -32,6 +32,10 @@ export interface SwipeRow {
   onContentClick: (event: MouseEvent) => void;
 }
 
+// The spring stops within half a pixel of its target (useSwipeMotion's restDelta).
+const REST_PX = 0.5;
+const isAtRest = (offset: number) => Math.abs(offset) < REST_PX;
+
 const acceptTouch = (event: PointerEvent) =>
   event.pointerType !== 'mouse' &&
   !isPointerClaimed(event.pointerId) &&
@@ -52,12 +56,19 @@ function useCloseOnOutsideTouch(
       close();
     };
 
+    // Like iOS, only the list carrying the row away closes it. The window's scrolls move nothing
+    // (on iOS it rests 1px down under a sticky root and Safari moves it as a finger lifts), and
+    // other scrollers, such as the status tabs, hold other things (PT-281, PT-288).
+    const onScroll = ({ target }: Event) => {
+      if (target instanceof Element && target.contains(rootRef.current)) close();
+    };
+
     document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('scroll', close, true);
+    document.addEventListener('scroll', onScroll, true);
 
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('scroll', close, true);
+      document.removeEventListener('scroll', onScroll, true);
     };
   }, [active, rootRef, close]);
 }
@@ -74,7 +85,9 @@ export function useSwipeRow({
   const [token] = useState(() => Symbol('swipe-row'));
   const geometryRef = useRef<SwipeGeometry>({ rowWidth: 0, leadingCount: 0, trailingCount: 0 });
   const startRef = useRef(0);
+  const openRef = useRef(false);
   const close = useCallback(() => {
+    openRef.current = false;
     moveTo(0, 0);
     setFull(false);
     setOpenSide(null);
@@ -97,12 +110,14 @@ export function useSwipeRow({
     }
 
     if (outcome.kind === 'open') {
+      openRef.current = true;
       moveTo(restingOffset(outcome, geometry), velocity);
       setOpenSide(outcome.side);
       markRowOpen(token, close);
       return;
     }
 
+    openRef.current = false;
     moveTo(0, velocity);
     setOpenSide(null);
     markRowClosed(token);
@@ -139,12 +154,13 @@ export function useSwipeRow({
     close();
   };
 
-  // Tapping a swiped-open row only closes it, like iOS.
+  // Tapping a swiped-open row only closes it, like iOS, and a row still sliding takes no tap. The
+  // ref and the offset answer at the click itself: the last render can lag behind the finger.
   const onContentClick = (event: MouseEvent) => {
-    if (openSide === null) return;
+    if (!openRef.current && isAtRest(x.get())) return;
     event.preventDefault();
     event.stopPropagation();
-    close();
+    if (openRef.current) close();
   };
 
   return { x, full, openSide, press, onContentClick };
