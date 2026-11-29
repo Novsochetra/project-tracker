@@ -1,7 +1,7 @@
 import { Copy } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from '../../components';
-import { prefersReducedMotionNow } from '../../lib/media';
+import { revealWhileSettling } from '../../lib/revealWhileSettling';
 import { useCopyCommand, type CopyMessages } from '../connect/useCopyCommand';
 import styles from './Invites.module.css';
 
@@ -21,11 +21,10 @@ export function CreatedLink({ label, title, warning, link, copied, onDone }: Cre
   // The button that made it is gone, so focus moves to the card, which also reads it out.
   useEffect(() => {
     const card = cardRef.current;
-    card?.focus({ preventScroll: true });
-    card?.scrollIntoView?.({
-      block: 'nearest',
-      behavior: prefersReducedMotionNow() ? 'instant' : 'smooth',
-    });
+    if (!card) return;
+    card.focus({ preventScroll: true });
+
+    return revealWhileSettling(card);
   }, []);
 
   return (

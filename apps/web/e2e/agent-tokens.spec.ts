@@ -93,4 +93,35 @@ test.describe('API tokens for agents', () => {
     );
     expect(refused.stderr).not.toContain(secret);
   });
+
+  // PT-293: the list refetched after the create brought tokens made on other computers, which
+  // pushed the card down after its scroll and left most of it below the sheet.
+  test('the new token card stays in sight when the list grows above it', async ({ page, api }) => {
+    await seedProject(api, 'Mobile app', 'MOB', [{ title: 'Crash on launch' }]);
+    setOwner();
+    await page.goto('/p/MOB');
+    await signIn(page);
+    await expect(page.getByText('Crash on launch')).toBeVisible();
+    await page.getByRole('button', { name: 'Project options' }).first().click();
+    await readActionSheet(page);
+    await page.getByRole('button', { name: 'Connect an agent' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Connect an agent' });
+    await expect(sheet.getByText('No tokens yet.')).toBeVisible();
+    await page.route('**/api/tokens', async (route) => {
+      if (route.request().method() === 'POST') {
+        for (const name of ['Home Mac', 'Work PC']) {
+          await page.request.post(new URL('/api/tokens', page.url()).href, { data: { name } });
+        }
+      }
+
+      await route.continue();
+    });
+
+    await sheet.getByRole('textbox', { name: 'Token name' }).fill('E2E laptop');
+    await sheet.getByRole('button', { name: 'Create token' }).click();
+    await expect(sheet.getByRole('list', { name: 'Tokens' }).getByRole('listitem')).toHaveCount(3);
+    await expect(sheet.getByRole('group', { name: 'New token E2E laptop' })).toBeInViewport({
+      ratio: 1,
+    });
+  });
 });

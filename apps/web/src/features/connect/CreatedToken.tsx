@@ -2,7 +2,7 @@ import type { CreatedApiToken } from '@tracker/shared';
 import { Copy } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from '../../components';
-import { prefersReducedMotionNow } from '../../lib/media';
+import { revealWhileSettling } from '../../lib/revealWhileSettling';
 import shared from './ConnectSheet.module.css';
 import { TOKEN_COPY } from './tokenText';
 import styles from './Tokens.module.css';
@@ -21,11 +21,10 @@ export function CreatedToken({ created, onDone }: CreatedTokenProps) {
   // the card opens below the fold; focus would jump to it, so it glides in unless motion is reduced.
   useEffect(() => {
     const card = cardRef.current;
-    card?.focus({ preventScroll: true });
-    card?.scrollIntoView?.({
-      block: 'nearest',
-      behavior: prefersReducedMotionNow() ? 'instant' : 'smooth',
-    });
+    if (!card) return;
+    card.focus({ preventScroll: true });
+
+    return revealWhileSettling(card);
   }, []);
 
   return (
