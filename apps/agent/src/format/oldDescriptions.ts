@@ -6,6 +6,10 @@ import { cutText, fenced, formatCount } from './text';
 // is the one a person is likeliest to ask for back, and the app keeps every one whole.
 export const OLD_DESCRIPTIONS_BUDGET_CHARS = 20_000;
 
+// A few lines of an old text say little and still need the cut note, so a smaller leftover only
+// notes a description that doesn't fit whole.
+export const OLD_DESCRIPTION_MIN_CUT_CHARS = 1_000;
+
 export type OldDescription =
   { status: 'shown'; text: string; fullLength: number } | { status: 'noted'; fullLength: number };
 
@@ -17,15 +21,21 @@ const keptTexts = (activity: readonly Activity[]) =>
   });
 
 // Takes the activity oldest first. Newest first, each gets what is left of the budget, cut at a
-// whole line when longer; from the first one cut, older ones are only noted.
+// whole line when longer (unless too little is left); from the first one not shown whole, older
+// ones are only noted.
 export function oldDescriptions(activity: readonly Activity[]): Map<Activity, OldDescription> {
   const views = new Map<Activity, OldDescription>();
   let room = OLD_DESCRIPTIONS_BUDGET_CHARS;
   for (const { item, oldText } of keptTexts(activity).reverse()) {
     const fullLength = oldText.length;
-    const text = room > 0 ? cutText(oldText, room) : '';
+    const fits = fullLength <= room;
+    const text = fits
+      ? oldText
+      : room >= OLD_DESCRIPTION_MIN_CUT_CHARS
+        ? cutText(oldText, room)
+        : '';
     views.set(item, text ? { status: 'shown', text, fullLength } : { status: 'noted', fullLength });
-    room = text.length === fullLength ? room - fullLength : 0;
+    room = fits ? room - fullLength : 0;
   }
 
   return views;

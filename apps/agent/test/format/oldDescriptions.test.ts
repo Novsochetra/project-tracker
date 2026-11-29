@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { formatActivity } from '../../src/format/activity';
-import { OLD_DESCRIPTIONS_BUDGET_CHARS, oldDescriptions } from '../../src/format/oldDescriptions';
+import {
+  OLD_DESCRIPTION_MIN_CUT_CHARS,
+  OLD_DESCRIPTIONS_BUDGET_CHARS,
+  oldDescriptions,
+} from '../../src/format/oldDescriptions';
 import { activity, at } from '../fixtures';
 
 const claude = { kind: 'agent', name: 'Claude' } as const;
@@ -72,6 +76,32 @@ describe('old descriptions in get_ticket', () => {
     expect(statuses(items)).toEqual([
       [20_000, 20_000],
       ['noted', 6],
+    ]);
+  });
+
+  it('only notes one that does not fit when less than 1,000 characters are left', () => {
+    expect(OLD_DESCRIPTION_MIN_CUT_CHARS).toBe(1_000);
+    const newest = 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS - 999);
+    const items = [edit(0, 'oldest'), edit(1, 'y'.repeat(1_000)), edit(2, newest)];
+    expect(statuses(items)).toEqual([
+      [19_001, 19_001],
+      ['noted', 1_000],
+      ['noted', 6],
+    ]);
+  });
+
+  it('still cuts one when exactly 1,000 characters are left, or shows a shorter one whole', () => {
+    const newest = 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS - 1_000);
+    const items = [edit(0, 'z'.repeat(500)), edit(1, 'y'.repeat(5_000)), edit(2, newest)];
+    expect(statuses(items)).toEqual([
+      [19_000, 19_000],
+      [1_000, 5_000],
+      ['noted', 500],
+    ]);
+    const small = [edit(0, 'tail'), edit(1, 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS - 10))];
+    expect(statuses(small)).toEqual([
+      [19_990, 19_990],
+      [4, 4],
     ]);
   });
 

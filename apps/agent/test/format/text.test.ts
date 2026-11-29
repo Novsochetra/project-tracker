@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorName, formatBytes, formatTime } from '../../src/format/text';
+import { authorName, cutText, formatBytes, formatTime } from '../../src/format/text';
 import { at } from '../fixtures';
 
 describe('formatBytes', () => {
@@ -9,6 +9,26 @@ describe('formatBytes', () => {
     expect(formatBytes(348_160)).toBe('340 KB');
     expect(formatBytes(1.5 * 1024 * 1024)).toBe('1.5 MB');
     expect(formatBytes(1_258_291)).toBe('1.2 MB');
+  });
+});
+
+describe('cutText', () => {
+  it('leaves a text that fits as it is', () => {
+    expect(cutText('short\n', 6)).toBe('short\n');
+  });
+
+  it('ends on the last whole line when it is in the second half', () => {
+    expect(cutText('aaaa\nbbbbbbbb', 8)).toBe('aaaa\n');
+    expect(cutText('a\nbbbbbbbbbb', 8)).toBe('a\nbbbbbb');
+  });
+
+  it('keeps a CRLF line end whole', () => {
+    expect(cutText('xxxxxxxx\r\nxxxxxxxx\r\nxxxxxxxx\r\n', 25)).toBe('xxxxxxxx\r\nxxxxxxxx\r\n');
+  });
+
+  it('never splits the two halves of an emoji', () => {
+    expect(cutText(`${'a'.repeat(9)}📄b`, 10)).toBe('a'.repeat(9));
+    expect(cutText(`${'a'.repeat(9)}📄b`, 11)).toBe(`${'a'.repeat(9)}📄`);
   });
 });
 
