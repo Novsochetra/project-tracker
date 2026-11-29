@@ -4,7 +4,9 @@ import {
   buildColumns,
   buildGroups,
   groupRiseDelay,
+  groupRows,
   nextStatus,
+  pinDragged,
   revealedRowDelay,
   type GroupsInput,
 } from './buildGroups';
@@ -154,5 +156,51 @@ describe('rise delays', () => {
     expect(revealedRowDelay(5, 6)).toBeNull();
     expect(revealedRowDelay(5, 7)).toBe(0);
     expect(revealedRowDelay(6, 7)).toBe(18);
+  });
+});
+
+describe('groupRows', () => {
+  const group = [1, 2, 3].map((num) => listItem(num, STATUS.done, num * 1000));
+  const rows = (kept: ReadonlySet<string> | null) =>
+    groupRows(group, group.slice(0, 2), kept).map(({ ticket, leaving }) => [ticket.id, leaving]);
+
+  it('draws the rows the group shows', () => {
+    expect(rows(null)).toEqual([
+      ['t-1', false],
+      ['t-2', false],
+    ]);
+  });
+
+  it('keeps a row shown at the drop that the group now hides, leaving', () => {
+    expect(rows(new Set(['t-2', 't-3']))).toEqual([
+      ['t-1', false],
+      ['t-2', false],
+      ['t-3', true],
+    ]);
+  });
+});
+
+describe('pinDragged', () => {
+  const list = [listItem(1, STATUS.todo, 0), listItem(2, STATUS.todo, 1000)];
+  const [dragged] = list;
+
+  it('leaves the list alone while the dragged ticket is where the drag began', () => {
+    expect(pinDragged(list, dragged ?? null)).toBe(list);
+    expect(pinDragged(list, null)).toBe(list);
+  });
+
+  it('draws a ticket moved meanwhile where the drag began', () => {
+    const moved = list.map((ticket) =>
+      ticket.id === 't-1' ? { ...ticket, statusId: STATUS.done, rank: 5, title: 'New' } : ticket,
+    );
+    const [pinned] = pinDragged(moved, dragged ?? null);
+
+    expect(pinned).toMatchObject({ id: 't-1', statusId: STATUS.todo, rank: 0, title: 'New' });
+  });
+
+  it('draws no ticket that left the board', () => {
+    const left = list.slice(1);
+
+    expect(pinDragged(left, dragged ?? null)).toBe(left);
   });
 });

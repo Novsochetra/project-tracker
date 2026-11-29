@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, isPhone, test } from './fixtures';
-import { activity, group, seedProject, ticketRow, toast } from './helpers';
+import { activity, group, resting, seedProject, ticketRow, toast } from './helpers';
 
 const keysIn = (section: Locator): Promise<string[]> =>
   section
@@ -26,9 +26,49 @@ async function fingerOnHandle(page: Page, key: string) {
     moveTo: async (y: number) => {
       for (let step = 0; step < 6; step += 1) await handle.dispatchEvent('pointermove', at(y));
     },
-    lift: (y: number) => handle.dispatchEvent('pointerup', at(y)),
+    // The handle may be gone by then (its ticket deleted mid-drag); the lift reaches the window.
+    lift: (y: number) => page.locator('body').dispatchEvent('pointerup', at(y)),
   };
 }
+
+// A held ticket: a finger on its handle on phones, the mouse on its row elsewhere.
+async function holdTicket(page: Page, key: string, phone: boolean) {
+  if (phone) return fingerOnHandle(page, key);
+
+  const box = await ticketRow(page, key).boundingBox();
+  if (!box) throw new Error('The row is not on screen.');
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y + box.height / 2 + 12, { steps: 3 });
+
+  return {
+    moveTo: (y: number) => page.mouse.move(x, y, { steps: 4 }),
+    lift: () => page.mouse.up(),
+  };
+}
+
+const rowHeight = async (page: Page, key: string): Promise<number> =>
+  (await page.locator('[data-drop-row]', { has: ticketRow(page, key) }).boundingBox())?.height ?? 0;
+
+interface ShownRow {
+  key: string;
+  top: number;
+  bottom: number;
+}
+
+// The rows of a group where they show, offsets included, top to bottom.
+const shownRows = (section: Locator): Promise<ShownRow[]> =>
+  section.locator('[data-drop-row]').evaluateAll((rows) =>
+    rows
+      .map((row) => {
+        const box = row.getBoundingClientRect();
+        const key = /[A-Z]+-\d+/.exec(row.textContent ?? '')?.[0] ?? '';
+
+        return { key, top: box.top, bottom: box.bottom };
+      })
+      .sort((above, below) => above.top - below.top),
+  );
 
 async function dragTo(page: Page, source: Locator, target: Locator): Promise<void> {
   const from = await source.boundingBox();
@@ -142,5 +182,79 @@ test.describe('drag and drop', () => {
     await expect(
       page.getByRole('button', { name: 'Move MOB-1. Drag, or use the arrow keys.' }),
     ).toBeFocused();
+  });
+
+  test('a ticket an agent adds under the drag takes its place beside the gap', async ({
+    page,
+    api,
+    agent,
+  }, info) => {
+    await seedProject(api, 'Mobile app', 'MOB', [
+      { title: 'Moving', status: 'To do' },
+      { title: 'Left behind', status: 'To do' },
+      { title: 'First', status: 'In progress' },
+      { title: 'Second', status: 'In progress' },
+    ]);
+    await page.goto('/p/MOB');
+    const progress = group(page, 'In progress');
+    await expect(progress.locator('[data-drop-row]')).toHaveCount(2);
+    const [, second] = await keysIn(progress);
+    const below = await ticketRow(page, second ?? '').boundingBox();
+    const fold = await rowHeight(page, 'MOB-1');
+    if (!second || !below) throw new Error('Missing rows');
+
+    // Entering In progress folds MOB-1 away above it, and the next move reads the list as it then
+    // lies: the gap opens before the second row.
+    const hold = await holdTicket(page, 'MOB-1', isPhone(info.project.name));
+    const y = below.y - fold + 2;
+    await hold.moveTo(below.y + 2);
+    await hold.moveTo(y);
+    await expect.poll(() => shiftOf(page, second)).toBeGreaterThan(40);
+
+    const { statuses } = await api.getBoard('MOB');
+    const statusId = statuses.find((status) => status.name === 'In progress')?.id;
+    await agent.createTicket('MOB', { title: 'Arrived', statusId });
+    await expect(progress.locator('[data-drop-row]')).toHaveCount(3);
+    await resting(async () => (await shownRows(progress)).reduce((sum, row) => sum + row.top, 0));
+
+    // No row sits over another or under the ticket, which lands between the rows around it.
+    const rows = await shownRows(progress);
+    rows.slice(1).forEach((row, index) => {
+      expect(row.top).toBeGreaterThanOrEqual((rows[index]?.bottom ?? 0) - 1);
+    });
+    expect(rows.some((row) => row.top <= y && y < row.bottom)).toBe(false);
+    const after = rows.filter((row) => row.bottom <= y).at(-1)?.key;
+    const before = rows.find((row) => row.top > y)?.key;
+
+    await hold.lift(y);
+    const order = [after, 'MOB-1', before].filter((key) => key !== undefined);
+    await expect.poll(async () => (await keysIn(progress)).join()).toContain(order.join());
+  });
+
+  test('a ticket deleted while it is dragged ends the drag', async ({ page, api }, info) => {
+    await seedProject(api, 'Mobile app', 'MOB', [
+      { title: 'Moving', status: 'To do' },
+      { title: 'Left behind', status: 'To do' },
+      { title: 'Staying', status: 'In progress' },
+    ]);
+    await page.goto('/p/MOB');
+    const staying = await ticketRow(page, 'MOB-3').boundingBox();
+    const fold = await rowHeight(page, 'MOB-1');
+    if (!staying) throw new Error('Missing row box');
+
+    const hold = await holdTicket(page, 'MOB-1', isPhone(info.project.name));
+    const y = staying.y - fold + 2;
+    await hold.moveTo(staying.y + 2);
+    await hold.moveTo(y);
+    await expect.poll(() => shiftOf(page, 'MOB-3')).toBeGreaterThan(40);
+
+    await api.deleteTicket('MOB-1');
+    await expect(page.locator('html')).not.toHaveAttribute('data-ticket-drag');
+    await expect(page.getByText('Moving')).toHaveCount(0);
+    await expect.poll(() => shiftOf(page, 'MOB-3')).toBe(0);
+    await expect(page.getByText(/Drop here/)).toHaveCount(0);
+
+    await hold.lift(y);
+    await expect(group(page, 'In progress').locator('[data-drop-row]')).toHaveCount(1);
   });
 });

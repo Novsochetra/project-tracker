@@ -1,90 +1,29 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATUS } from '../../api/test/fixtures';
 import { mockPhone, skipAnimations } from '../../overlays/testing';
-import { dropGroupsIn } from './dnd/dropGroup';
-import { DROP_ROW_ATTRIBUTE, dropRowsIn } from './dnd/dropRow';
-import { GROUP_END_ATTRIBUTE } from './dnd/listRows';
 import { resetListView } from './listViewStore';
+import {
+  endOf,
+  heightOfRow,
+  mockListLayout,
+  nextFrame,
+  pointer,
+  press,
+  rowButton,
+  rowOf,
+} from './test/listLayout';
+import { mockAnimations } from './test/fakeAnimations';
 import { renderProject } from './test/renderProject';
 
 vi.mock('../projects/ProjectOptionsButton', () => ({ ProjectOptionsButton: () => null }));
 
-const HEADER = 41;
-const ROW = 44;
-const ZONE = 64;
-const GAP = 16;
-
-const box = (top: number, height: number): DOMRect => ({
-  x: 16,
-  y: top,
-  left: 16,
-  top,
-  width: 600,
-  height,
-  right: 616,
-  bottom: top + height,
-  toJSON: () => ({}),
-});
-
-// jsdom has no layout: stack the groups like the real list, header then 44px rows (or a zone).
-function layout(): Map<Element, DOMRect> {
-  const rects = new Map<Element, DOMRect>();
-  let y = 100;
-  for (const section of dropGroupsIn(document)) {
-    const top = y;
-    y += HEADER;
-    const rows = dropRowsIn(section);
-    for (const row of rows) {
-      rects.set(row, box(y, ROW));
-      row.querySelectorAll('*').forEach((child) => rects.set(child, box(y, ROW)));
-      y += ROW;
-    }
-
-    if (rows.length === 0) y += ZONE;
-    rects.set(section, box(top, y - top));
-    y += GAP;
-  }
-
-  return rects;
-}
-
-const rowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[${DROP_ROW_ATTRIBUTE}="${id}"]`);
-const endOf = (statusId: string) =>
-  document.querySelector<HTMLElement>(`[${GROUP_END_ATTRIBUTE}="${statusId}"]`);
-const rowButton = (key: string) => screen.getByRole('button', { name: new RegExp(`^${key}\\b`) });
 const location = () => screen.getByRole('status', { name: 'Location' }).textContent;
-const nextFrame = () => act(() => new Promise((resolve) => setTimeout(resolve, 40)));
-
-function pointer(type: string, clientY: number, pointerType = 'mouse') {
-  act(() => {
-    window.dispatchEvent(
-      new PointerEvent(type, { pointerId: 1, pointerType, clientX: 100, clientY, bubbles: true }),
-    );
-  });
-}
-
-function press(target: HTMLElement, clientY: number, pointerType = 'mouse') {
-  fireEvent.pointerDown(target, {
-    pointerId: 1,
-    pointerType,
-    button: 0,
-    isPrimary: true,
-    clientX: 100,
-    clientY,
-  });
-}
 
 let restore: Array<() => void> = [];
 
 beforeEach(() => {
-  const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: Element,
-  ) {
-    return layout().get(this) ?? box(0, 0);
-  });
-  restore = [skipAnimations(), mockPhone(false), () => spy.mockRestore()];
+  restore = [skipAnimations(), mockPhone(false), mockListLayout()];
 });
 
 afterEach(() => {
@@ -232,6 +171,8 @@ describe('dragging tickets', () => {
   });
 
   it('drops nothing when the pointer is cancelled', async () => {
+    const motion = mockAnimations();
+    restore.push(motion.restore);
     const moveTicket = vi.fn();
     renderProject({ client: { moveTicket } });
     await screen.findByRole('region', { name: 'To do' });
@@ -245,7 +186,11 @@ describe('dragging tickets', () => {
     expect(endOf(STATUS.done)?.style.paddingTop).toBe('');
     expect(rowOf('t-1')).not.toHaveAttribute('data-drag-source');
     expect(rowOf('t-1')).not.toHaveAttribute('data-drag-away');
-    expect(rowOf('t-1')?.style.height).toBe('');
+    // Its row unfolds back into To do from none, and keeps no height of its own after.
+    expect(heightOfRow('t-1')).toBe(0);
+    await motion.finishAll();
+    expect(heightOfRow('t-1')).toBe(44);
+    expect(rowOf('t-1')?.getAttribute('style') ?? '').toBe('');
   });
 
   it('drags touches only from the handle, starting at once', async () => {
