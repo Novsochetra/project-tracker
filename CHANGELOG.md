@@ -2,6 +2,10 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.4.0 (2026-11-29)
+
+- On a phone, a project's search sits at the bottom beside New ticket, as in Mail and Notes, and stays above the keyboard while you type; the tickets start right under the status tabs. List or Board is picked in •••, with a check on the one in use. Desktop and tablets keep the search and the switch at the top (PT-296)
+
 ## v2.3.1 (2026-11-29)
 
 - A new label goes to the top of the project's labels, so the newest release label leads the label filter, the picker and Manage labels; Manage labels scrolls to it, and dragging there still sets any order (PT-295)
