@@ -63,7 +63,7 @@ export async function swipeLeft(row: Locator, distance = 120): Promise<void> {
 }
 
 // Every tap target is at least 44px each way (--touch-target, docs/ui-guidelines.md). A box read
-// while a transform moves it by a fraction of a pixel, as a screen's fade-up does, comes back
+// while a transform moves it by a fraction of a pixel, as the stack's first-load shift does, comes back
 // through float math: a 44px status tab read 43.99999237 (PT-265). Layout sizes come in 1/64px
 // steps in WebKit and Chromium, so a box really short of 44 reads 43.984 or less, which this
 // allowance still catches.
@@ -74,7 +74,10 @@ export function expectTallEnoughToTap(size: { height: number }, label?: string):
   expect(size.height, label).toBeGreaterThanOrEqual(TOUCH_TARGET - FLOAT_READ_ERROR);
 }
 
-export function expectBigEnoughToTap(size: { width: number; height: number }, label?: string) {
+export function expectBigEnoughToTap(
+  size: { width: number; height: number },
+  label?: string,
+): void {
   expect(size.width, label).toBeGreaterThanOrEqual(TOUCH_TARGET - FLOAT_READ_ERROR);
   expectTallEnoughToTap(size, label);
 }

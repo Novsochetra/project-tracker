@@ -14,7 +14,7 @@ import {
 import { closeOtherRows, markRowClosed, markRowOpen } from './swipeRegistry';
 import type { SwipeAction } from './swipeTypes';
 import { useAxisDrag } from './useAxisDrag';
-import { useSwipeMotion } from './useSwipeMotion';
+import { SNAP_REST_PX, useSwipeMotion } from './useSwipeMotion';
 
 export interface SwipeRowInput {
   rootRef: RefObject<HTMLDivElement | null>;
@@ -32,9 +32,7 @@ export interface SwipeRow {
   onContentClick: (event: MouseEvent) => void;
 }
 
-// The spring stops within half a pixel of its target (useSwipeMotion's restDelta).
-const REST_PX = 0.5;
-const isAtRest = (offset: number) => Math.abs(offset) < REST_PX;
+const isAtRest = (offset: number) => Math.abs(offset) < SNAP_REST_PX;
 
 const acceptTouch = (event: PointerEvent) =>
   event.pointerType !== 'mouse' &&
@@ -158,6 +156,7 @@ export function useSwipeRow({
   // ref and the offset answer at the click itself: the last render can lag behind the finger.
   const onContentClick = (event: MouseEvent) => {
     if (!openRef.current && isAtRest(x.get())) return;
+
     event.preventDefault();
     event.stopPropagation();
     if (openRef.current) close();

@@ -20,7 +20,13 @@ const scrollWindowToTop = (page: Page) =>
 const scrollSideways = (track: Locator) =>
   track.evaluate(
     (element) =>
-      new Promise<void>((resolve) => {
+      new Promise<void>((resolve, reject) => {
+        // A row that fits sends no scroll event, and waiting for one would only time out.
+        if (element.scrollWidth <= element.clientWidth) {
+          reject(new Error('The status tabs fit, so they cannot scroll sideways.'));
+          return;
+        }
+
         element.addEventListener('scroll', () => resolve(), { once: true });
         element.scrollBy({ left: 40 });
       }),
