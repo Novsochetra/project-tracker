@@ -2,6 +2,10 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.3.1 (2026-11-29)
+
+- A new label goes to the top of the project's labels, so the newest release label leads the label filter, the picker and Manage labels; Manage labels scrolls to it, and dragging there still sets any order (PT-295)
+
 ## v2.3.0 (2026-11-28)
 
 - Dark mode in Apple's dark colors: it follows the system, and Account → Appearance picks System, Light or Dark, remembered on this device. The page is dark from the first frame with no white flash, switching cross-fades, and status, label, project and verdict colors are lightened just enough to stay readable (PT-287)
