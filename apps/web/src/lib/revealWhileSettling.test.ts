@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REDUCED_MOTION_QUERY } from './media';
 import { isWhollyIn, revealWhileSettling } from './revealWhileSettling';
 
 const resized = new Set<() => void>();
@@ -88,16 +89,69 @@ describe('revealWhileSettling', () => {
     expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
-  it('stops once the person touches the scroller, or after a second', () => {
+  it('jumps without motion when motion is reduced', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === REDUCED_MOTION_QUERY }));
     revealWhileSettling(card);
     place(card, 620, 810);
-    scroller.dispatchEvent(new Event('pointerdown'));
     settleAfterResize();
-    expect(scrolled).toHaveBeenCalledTimes(1);
+    expect(scrolled.mock.calls).toEqual([
+      [{ block: 'nearest', behavior: 'instant' }],
+      [{ block: 'nearest', behavior: 'instant' }],
+    ]);
+  });
 
+  it.each(['pointerdown', 'touchstart', 'wheel', 'keydown'])(
+    'stops once the person takes over with a %s in the scroller',
+    (type) => {
+      revealWhileSettling(card);
+      place(card, 620, 810);
+      scroller.dispatchEvent(new Event(type));
+      settleAfterResize();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('stops on its own after a second', () => {
     revealWhileSettling(card);
     vi.advanceTimersByTime(1000);
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it('while waiting, follows until a second after it settles', () => {
+    const reveal = revealWhileSettling(card, true);
+    vi.advanceTimersByTime(3000);
+    place(card, 620, 810);
     settleAfterResize();
     expect(scrolled).toHaveBeenCalledTimes(2);
+
+    reveal.settle();
+    vi.advanceTimersByTime(800);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(100);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(3);
+  });
+
+  it('while waiting, gives up after eight seconds without settling', () => {
+    revealWhileSettling(card, true);
+    vi.advanceTimersByTime(7800);
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(200);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
+  it('settling after a stop starts nothing again', () => {
+    const reveal = revealWhileSettling(card, true);
+    reveal.stop();
+    reveal.settle();
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(1);
   });
 });

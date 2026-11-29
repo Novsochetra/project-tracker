@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useIsFetching,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { ApiToken, CreateApiTokenInput, CreatedApiToken } from '@tracker/shared';
 import { useApi } from '../context';
 import { queryKeys } from '../queryKeys';
@@ -9,6 +15,10 @@ export function useApiTokens(): TrackerQuery<ApiToken[]> {
 
   return useQuery({ queryKey: queryKeys.apiTokens(), queryFn: () => client.listApiTokens() });
 }
+
+// Without an observer of its own, which would fetch the list again as it mounts.
+export const useApiTokensFetching = (): boolean =>
+  useIsFetching({ queryKey: queryKeys.apiTokens() }) > 0;
 
 function patchTokens(queryClient: QueryClient, change: (tokens: ApiToken[]) => ApiToken[]): void {
   queryClient.setQueryData<ApiToken[]>(queryKeys.apiTokens(), (tokens) =>

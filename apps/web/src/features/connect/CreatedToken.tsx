@@ -1,8 +1,9 @@
 import type { CreatedApiToken } from '@tracker/shared';
 import { Copy } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Button } from '../../components';
-import { revealWhileSettling } from '../../lib/revealWhileSettling';
+import { useApiTokensFetching } from '../../api/hooks/apiTokens';
+import { useRevealOnShow } from '../../lib/useRevealOnShow';
 import shared from './ConnectSheet.module.css';
 import { TOKEN_COPY } from './tokenText';
 import styles from './Tokens.module.css';
@@ -17,15 +18,8 @@ export interface CreatedTokenProps {
 export function CreatedToken({ created, onDone }: CreatedTokenProps) {
   const { copy, blocked } = useCopyCommand();
   const cardRef = useRef<HTMLDivElement>(null);
-  // The form that made it is gone, so focus moves to the card, which also reads it out. On a phone
-  // the card opens below the fold; focus would jump to it, so it glides in unless motion is reduced.
-  useEffect(() => {
-    const card = cardRef.current;
-    if (!card) return;
-    card.focus({ preventScroll: true });
-
-    return revealWhileSettling(card);
-  }, []);
+  // The list refetches after the create, and can bring rows above the card (PT-293).
+  useRevealOnShow(cardRef, useApiTokensFetching());
 
   return (
     <div

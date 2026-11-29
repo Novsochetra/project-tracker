@@ -6,9 +6,12 @@ export interface Edges {
   bottom: number;
 }
 
-// Long enough for what moves right after a card shows: its sheet's rise, its fade and the list
-// refetched after the create. As long as a sent comment is followed (keepFieldInSight).
+// Long enough for what moves once its surroundings have their data: the sheet's rise, the card's
+// fade, the rows the data brings. As long as a sent comment is followed (keepFieldInSight).
 const FOLLOW_MS = 1000;
+// For a refetch that never settles: about as long as people keep their eyes on a tap with nothing
+// else happening (PUSH_WAIT_LIMIT_MS is 10 s).
+const WAIT_LIMIT_MS = 8000;
 // A smooth scroll sends a scroll event each frame; this long without one, it is over.
 const REST_MS = 150;
 const TAKE_OVER = ['pointerdown', 'touchstart', 'wheel', 'keydown'] as const;
@@ -30,16 +33,31 @@ const scrollIn = (element: HTMLElement) =>
     behavior: prefersReducedMotionNow() ? 'instant' : 'smooth',
   });
 
-// Brings what just showed into view, and back again for a second whenever its surroundings settle
-// with part of it out of sight: what lies above it can still grow after the first scroll (the list
-// over a new token card, refetched with tokens made on other computers), and a smooth scroll can
-// end short of it (PT-293). A touch, wheel or key in the scroller ends it: the person has taken over.
-export function revealWhileSettling(element: HTMLElement): () => void {
+export interface Reveal {
+  // What lies around it has its data now; the follow ends FOLLOW_MS later.
+  settle: () => void;
+  stop: () => void;
+}
+
+const NOTHING_TO_FOLLOW: Reveal = { settle: () => undefined, stop: () => undefined };
+
+// Brings what just showed into view, and back again whenever its surroundings settle with part of
+// it out of sight: what lies above it can still grow after the first scroll (the list over a new
+// token card, refetched with tokens made on other computers, on a slow network seconds later),
+// and a smooth scroll can end short of it (PT-293). It follows for FOLLOW_MS, or while `waiting`
+// until settle() and FOLLOW_MS more, waiting at most WAIT_LIMIT_MS. A touch, wheel or key in the
+// scroller ends it: the person has taken over.
+export function revealWhileSettling(element: HTMLElement, waiting = false): Reveal {
   scrollIn(element);
   const scroller = scrollParent(element);
-  if (!scroller || typeof ResizeObserver === 'undefined') return () => undefined;
+  if (!scroller || typeof ResizeObserver === 'undefined') return NOTHING_TO_FOLLOW;
 
+  return follow(element, scroller, waiting ? WAIT_LIMIT_MS : FOLLOW_MS);
+}
+
+function follow(element: HTMLElement, scroller: HTMLElement, limit: number): Reveal {
   let rest: number | undefined;
+  let stopped = false;
   const check = () => {
     if (!isWhollyIn(element.getBoundingClientRect(), viewOf(scroller))) scrollIn(element);
   };
@@ -55,19 +73,29 @@ export function revealWhileSettling(element: HTMLElement): () => void {
     if (node === scroller) break;
   }
 
-  const stop = () => {
+  const end = () => {
+    stopped = true;
     window.clearTimeout(rest);
     window.clearTimeout(deadline);
     observer.disconnect();
     scroller.removeEventListener('scroll', later);
-    TAKE_OVER.forEach((type) => scroller.removeEventListener(type, stop, true));
+    TAKE_OVER.forEach((type) => scroller.removeEventListener(type, end, true));
   };
 
-  const deadline = window.setTimeout(stop, FOLLOW_MS);
+  let deadline = window.setTimeout(end, limit);
   scroller.addEventListener('scroll', later, { passive: true });
   TAKE_OVER.forEach((type) =>
-    scroller.addEventListener(type, stop, { capture: true, passive: true }),
+    scroller.addEventListener(type, end, { capture: true, passive: true }),
   );
 
-  return stop;
+  return {
+    settle: () => {
+      if (stopped) return;
+
+      window.clearTimeout(deadline);
+      deadline = window.setTimeout(end, FOLLOW_MS);
+    },
+
+    stop: end,
+  };
 }

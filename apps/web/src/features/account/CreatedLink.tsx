@@ -1,7 +1,7 @@
 import { Copy } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { Button } from '../../components';
-import { revealWhileSettling } from '../../lib/revealWhileSettling';
+import { useRevealOnShow } from '../../lib/useRevealOnShow';
 import { useCopyCommand, type CopyMessages } from '../connect/useCopyCommand';
 import styles from './Invites.module.css';
 
@@ -12,20 +12,16 @@ export interface CreatedLinkProps {
   link: string;
   copied: CopyMessages;
   onDone: () => void;
+  // The list beside it is still fetching, which can move it (useRevealOnShow).
+  settling: boolean;
 }
 
 // The server keeps only the link's hash, so this is the one time anyone sees it.
-export function CreatedLink({ label, title, warning, link, copied, onDone }: CreatedLinkProps) {
+export function CreatedLink(props: CreatedLinkProps) {
+  const { label, title, warning, link, copied, onDone, settling } = props;
   const { copy, blocked } = useCopyCommand();
   const cardRef = useRef<HTMLDivElement>(null);
-  // The button that made it is gone, so focus moves to the card, which also reads it out.
-  useEffect(() => {
-    const card = cardRef.current;
-    if (!card) return;
-    card.focus({ preventScroll: true });
-
-    return revealWhileSettling(card);
-  }, []);
+  useRevealOnShow(cardRef, settling);
 
   return (
     <div

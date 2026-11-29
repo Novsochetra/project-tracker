@@ -2,8 +2,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import type { TrackerClient } from '@tracker/client';
 import { expect, test } from './fixtures';
-import { readActionSheet, readMenuConfirm, seedProject, toast } from './helpers';
+import { readActionSheet, readMenuConfirm, resting, seedProject, toast } from './helpers';
 import { REPO_ROOT, removeOwner, setOwner, signIn } from './owner';
 import { API_URL } from './ports';
 
@@ -18,6 +20,46 @@ function tracker(args: string[], configPath: string, input?: string) {
   }
 
   return spawnSync(process.execPath, [CLI, ...args], { env, input, encoding: 'utf8' });
+}
+
+// Two tokens are made on other computers while the sheet is open, so the list the create refetches
+// brings them above the new card; that refetch waits for `hold` first.
+async function createWithOthersMeanwhile(
+  page: Page,
+  api: TrackerClient,
+  hold: () => Promise<void>,
+) {
+  await seedProject(api, 'Mobile app', 'MOB', [{ title: 'Crash on launch' }]);
+  setOwner();
+  await page.goto('/p/MOB');
+  await signIn(page);
+  await expect(page.getByText('Crash on launch')).toBeVisible();
+  await page.getByRole('button', { name: 'Project options' }).first().click();
+  await readActionSheet(page);
+  await page.getByRole('button', { name: 'Connect an agent' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Connect an agent' });
+  await expect(sheet.getByText('No tokens yet.')).toBeVisible();
+  // A sheet still rising makes Playwright scroll its body to reach the field, which would leave
+  // the card wherever that put it.
+  await resting(() => sheet.evaluate((element) => element.getBoundingClientRect().top));
+  // WebKit has no scroll anchoring; Chromium's would keep the card in place here.
+  await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+  await page.route('**/api/tokens', async (route) => {
+    if (route.request().method() === 'POST') {
+      for (const name of ['Home Mac', 'Work PC']) {
+        await page.request.post(new URL('/api/tokens', page.url()).href, { data: { name } });
+      }
+    } else {
+      await hold();
+    }
+
+    await route.continue();
+  });
+
+  await sheet.getByRole('textbox', { name: 'Token name' }).fill('E2E laptop');
+  await sheet.getByRole('button', { name: 'Create token' }).click();
+
+  return { sheet, card: sheet.getByRole('group', { name: 'New token E2E laptop' }) };
 }
 
 test.describe('API tokens for agents', () => {
@@ -95,33 +137,28 @@ test.describe('API tokens for agents', () => {
   });
 
   // PT-293: the list refetched after the create brought tokens made on other computers, which
-  // pushed the card down after its scroll and left most of it below the sheet.
+  // pushed the card down after its scroll and left most of it below the sheet. On a slow network
+  // that refetch came after the card had stopped following.
   test('the new token card stays in sight when the list grows above it', async ({ page, api }) => {
-    await seedProject(api, 'Mobile app', 'MOB', [{ title: 'Crash on launch' }]);
-    setOwner();
-    await page.goto('/p/MOB');
-    await signIn(page);
-    await expect(page.getByText('Crash on launch')).toBeVisible();
-    await page.getByRole('button', { name: 'Project options' }).first().click();
-    await readActionSheet(page);
-    await page.getByRole('button', { name: 'Connect an agent' }).click();
-    const sheet = page.getByRole('dialog', { name: 'Connect an agent' });
-    await expect(sheet.getByText('No tokens yet.')).toBeVisible();
-    await page.route('**/api/tokens', async (route) => {
-      if (route.request().method() === 'POST') {
-        for (const name of ['Home Mac', 'Work PC']) {
-          await page.request.post(new URL('/api/tokens', page.url()).href, { data: { name } });
-        }
-      }
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const { sheet, card } = await createWithOthersMeanwhile(page, api, () => held);
 
-      await route.continue();
-    });
-
-    await sheet.getByRole('textbox', { name: 'Token name' }).fill('E2E laptop');
-    await sheet.getByRole('button', { name: 'Create token' }).click();
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await resting(() => card.evaluate((element) => element.getBoundingClientRect().top));
+    release();
     await expect(sheet.getByRole('list', { name: 'Tokens' }).getByRole('listitem')).toHaveCount(3);
-    await expect(sheet.getByRole('group', { name: 'New token E2E laptop' })).toBeInViewport({
-      ratio: 1,
-    });
+    await expect(card).toBeInViewport({ ratio: 1 });
+  });
+
+  test('the new token card stays in sight when the list comes 1.5 s later', async ({
+    page,
+    api,
+  }) => {
+    const late = () => new Promise<void>((resolve) => setTimeout(resolve, 1500));
+    const { sheet, card } = await createWithOthersMeanwhile(page, api, late);
+
+    await expect(sheet.getByRole('list', { name: 'Tokens' }).getByRole('listitem')).toHaveCount(3);
+    await expect(card).toBeInViewport({ ratio: 1 });
   });
 });
