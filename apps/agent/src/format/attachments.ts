@@ -1,5 +1,5 @@
 import { attachmentKind, type Attachment, type TicketDetail } from '@tracker/shared';
-import { fenced, formatBytes, SEP } from './text';
+import { fenced, formatBytes, formatCount, SEP } from './text';
 
 export const MAX_TEXT_CHARS = 20_000;
 // Claude Code caps a tool result at about 25,000 tokens by default, and images take room too.
@@ -25,9 +25,7 @@ export const NO_FILE_CONTENT: FileView = {
 export const TOKEN_NOTE =
   'Download links need the API token: send the header "Authorization: Bearer <API token>" (the token in TRACKER_API_TOKEN, or the one tracker login saved).';
 
-const NUMBER = new Intl.NumberFormat('en-US');
-
-const SKIPPED_NOTE = `(not shown: the ${NUMBER.format(TEXT_BUDGET_CHARS)}-character limit for text files is used up)`;
+const SKIPPED_NOTE = `(not shown: the ${formatCount(TEXT_BUDGET_CHARS)}-character limit for text files is used up)`;
 
 // Each file once: the ticket's own, then each comment's, oldest first; the last list adds any file
 // whose comment isn't in the activity, so none is left out.
@@ -78,7 +76,7 @@ function contentsOf(file: Attachment, view: FileView): string | null {
   if (text?.status !== 'shown') return null;
   const block = `Contents of ${file.fileName}:\n${fenced(text.text)}`;
   if (text.text.length === text.fullLength) return block;
-  const shown = `${NUMBER.format(text.text.length)} of ${NUMBER.format(text.fullLength)}`;
+  const shown = `${formatCount(text.text.length)} of ${formatCount(text.fullLength)}`;
 
   return `${block}\n(Cut after ${shown} characters. The whole file: ${view.fileUrl(file)})`;
 }
