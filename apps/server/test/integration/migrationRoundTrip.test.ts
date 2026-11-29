@@ -374,6 +374,7 @@ const DATA_MODEL: SchemaShape = {
       'created_at bigint not null',
       'position integer not null default 0',
       'user_id text',
+      'uploaded_by_token_id text',
     ],
     indexes: ['index (activity_id)', 'index (ticket_id)'],
     foreignKeys: [
