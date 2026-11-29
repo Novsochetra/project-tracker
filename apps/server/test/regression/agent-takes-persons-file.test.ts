@@ -161,6 +161,44 @@ describe.each(DIALECTS)('regression: an agent takes the person’s file (%s)', (
     expect((await person<unknown[]>('GET', '/api/projects/MOB/tickets')).body).toHaveLength(2);
   });
 
+  // A create repeating a client id attaches the files the ticket lacks (attachLaterUploads).
+  it('refuses a repeat of the person’s client id naming a file it may not take', async () => {
+    const firstFile = await upload(owner.person);
+    const ticket = { title: 'Captured', clientId: 'capture-1' };
+    const first = await person<TicketDetail['ticket']>('POST', '/api/projects/MOB/tickets', {
+      ...ticket,
+      attachmentIds: [firstFile],
+    });
+    expect(first.status).toBe(201);
+    const personsFile = await upload(owner.person);
+    const commentFile = await upload(owner.person);
+    await person('POST', `/api/tickets/${first.body.key}/comments`, {
+      text: 'Here it is',
+      attachmentIds: [commentFile],
+    });
+    const attachmentIds = [firstFile, personsFile, commentFile];
+    const before = await Promise.all(attachmentIds.map(where));
+    const repeat = (ids: string[]) =>
+      tokenAgent('POST', '/api/projects/MOB/tickets', { ...ticket, attachmentIds: ids });
+
+    expect(await repeat([firstFile, personsFile])).toEqual({
+      status: 403,
+      body: notYours(personsFile),
+    });
+    expect(await repeat([firstFile, commentFile])).toEqual({
+      status: 400,
+      body: taken(commentFile),
+    });
+    expect(await Promise.all(attachmentIds.map(where))).toEqual(before);
+    expect(before[1]).toEqual({ ticketId: null, activityId: null });
+
+    const agentsFile = await upload(owner.agent);
+    const own = await repeat([firstFile, agentsFile]);
+    expect(own.status).toBe(201);
+    expect((own.body as TicketDetail['ticket']).key).toBe(first.body.key);
+    expect((await where(agentsFile))?.ticketId).toBe(first.body.id);
+  });
+
   it('refuses an id that does not exist, or another user’s file, as missing', async () => {
     const stranger = await addUser(api.db, 'b@example.com', Date.now() + 1);
     const strangersFile = await upload(stranger.person);

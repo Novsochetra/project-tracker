@@ -18,6 +18,7 @@ export const lostClaimMessage = (id: string) =>
 
 function refusalOf(file: LinkableAttachment | undefined, id: string, tokenId: string | null) {
   if (!file) return invalidInput(missingFileMessage(id));
+
   if (file.ticketId !== null || file.activityId !== null) {
     return invalidInput(attachedFileMessage(id));
   }
