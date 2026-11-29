@@ -2,6 +2,15 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.4.1 (2026-11-29)
+
+- An agent can attach only files it uploaded itself, and only while they are on no ticket or comment, so it can no longer move a file off your ticket onto its own comment (PT-279)
+- A swiped-open row on a phone only closes when you tap it, even if the page or the status tabs scroll in between; it never opens the ticket by mistake (PT-281, PT-288)
+- Dragging a ticket in the list stays right when an agent changes the list mid-drag: rows glide aside, new ones fade in, the drop lands in the gap, and a drop into a group with Show more settles without a jump or a hidden row (PT-290)
+- A new API token, invite or reset link card stays in sight while the list beside it loads, until you scroll yourself (PT-293)
+- get_ticket and `tracker show` keep agents' many edits of a long description within a budget, so an agent always sees the ticket (PT-280)
+- `npm run verify` skips helper worktrees under `.claude/`, and flaky end-to-end tests read tap sizes, the tablet's options menu and pull to refresh reliably (PT-285, PT-265, PT-278, PT-293)
+
 ## v2.4.0 (2026-11-29)
 
 - On a phone, a project's search sits at the bottom beside New ticket, as in Mail and Notes, and stays above the keyboard while you type; the tickets start right under the status tabs. List or Board is picked in •••, with a check on the one in use. Desktop and tablets keep the search and the switch at the top (PT-296)
