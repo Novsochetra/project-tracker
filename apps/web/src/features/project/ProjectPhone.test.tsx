@@ -59,6 +59,22 @@ describe('ProjectScreen on phones', () => {
     expect(sheets.open).toHaveBeenCalledWith({ type: 'newTicket', projectKey: 'MOB' });
   });
 
+  it('searches from the bottom bar and has no List/Board switch on the screen', async () => {
+    const user = userEvent.setup();
+    renderProject();
+    await screen.findByRole('region', { name: 'To do' });
+    expect(screen.queryByRole('group', { name: 'Show tickets as' })).not.toBeInTheDocument();
+    const search = screen.getByRole('searchbox', { name: 'Search tickets' });
+    expect(search.closest('[data-bottom-bar]')).not.toBeNull();
+    await user.type(search, 'mob-3{Enter}');
+    expect(search).not.toHaveFocus();
+    expect(screen.getByRole('button', { name: /^MOB-3\b/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^MOB-1\b/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(search).toHaveValue('');
+    expect(screen.getByRole('button', { name: /^MOB-1\b/ })).toBeInTheDocument();
+  });
+
   it('swipes right to move a ticket to the next status', async () => {
     const updateTicket = vi.fn(pending);
     renderProject({ client: { updateTicket } });

@@ -7,6 +7,7 @@ import {
   group,
   readActionSheet,
   seedProject,
+  showView,
   ticketRow,
 } from './helpers';
 
@@ -15,10 +16,7 @@ const tab = (page: Page, name: string) =>
   tabs(page).getByRole('button', { name: new RegExp(`^${name} \\d`) });
 
 const showBoard = async (page: Page): Promise<void> => {
-  await page
-    .getByRole('group', { name: 'Show tickets as' })
-    .getByRole('button', { name: 'Board' })
-    .click();
+  await showView(page, 'Board');
   await expect(page.locator('[data-board]')).toBeVisible();
 };
 

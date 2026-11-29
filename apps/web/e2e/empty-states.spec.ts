@@ -33,9 +33,11 @@ async function emptyContent(page: Page, title: string): Promise<Box> {
 }
 
 async function freeBottom(page: Page, path: string): Promise<number> {
-  // A floating New ticket (PT-264) sits in a corner, not across the bottom, so the page reaches
-  // the screen's bottom edge beside it.
-  const bar = layer(page, path).locator('[data-bottom-bar]:not([data-floating])');
+  // A floating New ticket alone (PT-264) sits in a corner, not across the bottom, so the page
+  // reaches the screen's bottom edge beside it; with the search beside it (PT-296) it spans it.
+  const bar = layer(page, path).locator(
+    '[data-bottom-bar]:not([data-floating]), [data-bottom-bar]:has([type="search"])',
+  );
   if ((await usesPhoneLayout(page)) && (await bar.count()) > 0) return (await boxOf(bar)).top;
 
   return (await boxOf(layer(page, path))).bottom;
@@ -70,7 +72,8 @@ async function expectNoScroll(page: Page, path: string): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-const filterRow = (page: Page) => page.getByLabel('Search tickets');
+// The status tabs: on a phone the search is in the bottom bar (PT-296).
+const filterRow = (page: Page) => page.getByRole('toolbar', { name: 'Filter tickets' });
 
 async function openEmptyProject(page: Page): Promise<Box> {
   await page.goto('/p/WEB');
@@ -109,7 +112,7 @@ test('an empty status tab and a search with no match still read under the filter
   const noneInDone = page.getByText('No tickets in Done');
   await expect(noneInDone).toBeVisible();
   const below = async (target: Locator) =>
-    (await boxOf(target)).top - (await boxOf(page.getByLabel('Search tickets'))).bottom;
+    (await boxOf(target)).top - (await boxOf(filterRow(page))).bottom;
   expect(await below(noneInDone)).toBeLessThanOrEqual(64);
   await expectNoScroll(page, '/p/MOB');
   await shot(page, info, 'empty-status-tab');

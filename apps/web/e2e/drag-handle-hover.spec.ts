@@ -7,6 +7,7 @@ import {
   seedProject,
   settled,
   settledScreenshot,
+  showView,
   ticketRow,
 } from './helpers';
 
@@ -14,15 +15,6 @@ const NO_FILL = 'rgba(0, 0, 0, 0)';
 
 const handle = (page: Page, key: string) =>
   page.getByRole('button', { name: `Move ${key}. Drag, or use the arrow keys.` });
-
-async function showBoard(page: Page): Promise<void> {
-  const views = page.getByRole('group', { name: 'Show tickets as' });
-  await views.getByRole('button', { name: 'Board' }).click();
-  await expect(views.getByRole('button', { name: 'Board' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-}
 
 const background = (locator: Locator): Promise<string> =>
   locator.evaluate((element) => getComputedStyle(element).backgroundColor);
@@ -109,7 +101,7 @@ test.describe('drag handle hover with a mouse', () => {
     await settled(group(page, 'To do'));
     await group(page, 'To do').screenshot({ path: info.outputPath('handle-hover-list.png') });
     await expectDraggedRowUnfilled(page, ticketParts(page, 'MOB-1'));
-    await showBoard(page);
+    await showView(page, 'Board');
     await expectHandleKeepsFill(ticketParts(page, 'MOB-1'));
     await settledScreenshot(page, info.outputPath('handle-hover-board.png'));
     await expectDraggedRowUnfilled(page, ticketParts(page, 'MOB-1'));

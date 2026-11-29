@@ -154,6 +154,28 @@ export const readMenuConfirm = (page: Page): Promise<void> => page.waitForTimeou
 // so a test reads them first, like a person. Desktop menus take clicks at once; the wait is harmless.
 export const readActionSheet = (page: Page): Promise<void> => page.waitForTimeout(500);
 
+// The phone layout, which has a bottom bar, picks List or Board in •••; the desktop layout has the
+// switch beside the search (PT-296).
+export async function showView(page: Page, view: 'List' | 'Board'): Promise<void> {
+  await expect(page.getByRole('toolbar', { name: 'Filter tickets' })).toBeVisible();
+  if ((await page.locator('[data-bottom-bar]').count()) === 0) {
+    const views = page.getByRole('group', { name: 'Show tickets as' });
+    await views.getByRole('button', { name: view }).click();
+    await expect(views.getByRole('button', { name: view })).toHaveAttribute('aria-pressed', 'true');
+    return;
+  }
+
+  await page.getByRole('button', { name: 'Project options' }).click();
+  await readActionSheet(page);
+  const sheet = page.getByRole('dialog', { name: 'Project options' });
+  await sheet.getByRole('button', { name: `View as ${view.toLowerCase()}` }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-board]')).toHaveCount(view === 'Board' ? 1 : 0);
+  // A sheet closed by a tap holds the page's presses for CLICK_SHIELD_MS (useCloseHold), so a
+  // double tap's second tap can't land on what it uncovered; a person's next tap comes later.
+  await page.waitForTimeout(500);
+}
+
 // What moves in script, which settled() can't see, has come to rest when two reads 100 ms apart
 // agree.
 export async function resting(read: () => Promise<number>): Promise<number> {

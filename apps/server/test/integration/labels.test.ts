@@ -18,7 +18,7 @@ describe.each(DIALECTS)('labels (%s)', (dialect) => {
   const makeLabel = (name: string, extra: Partial<Label> = {}) =>
     api.client().createLabel('MA', { name, ...extra });
 
-  it('creates labels at the end, with a palette color, a template and instructions', async () => {
+  it('creates labels at the top, with a palette color, a template and instructions', async () => {
     expect(project.labels).toEqual([]);
     const res = await api.post<Label>('/api/projects/MA/labels', {
       name: ' Bug ',
@@ -38,9 +38,9 @@ describe.each(DIALECTS)('labels (%s)', (dialect) => {
       color: '#C2298A',
       template: '',
       instructions: '',
-      position: 1,
+      position: -1,
     });
-    expect(await labelNames()).toEqual(['Bug', 'Article']);
+    expect(await labelNames()).toEqual(['Article', 'Bug']);
     expect(api.events).toContainEqual({
       type: 'changed',
       projectId: project.project.id,
@@ -89,16 +89,18 @@ describe.each(DIALECTS)('labels (%s)', (dialect) => {
     ]);
     const bad = await api.put<ErrorBody>('/api/projects/MA/labels/order', { ids: [idea.id] });
     expect(bad.status).toBe(400);
+    await makeLabel('Release');
+    expect(await labelNames()).toEqual(['Release', 'Idea', 'Defect']);
 
     expect((await api.delete(`/api/labels/${idea.id}`)).status).toBe(204);
-    expect(await labelNames()).toEqual(['Defect']);
+    expect(await labelNames()).toEqual(['Release', 'Defect']);
     expect((await api.delete(`/api/labels/${idea.id}`)).status).toBe(404);
   });
 
   it('puts labels on tickets when they are created and edited, in the project’s order', async () => {
     const client = api.client();
-    const bug = await makeLabel('Bug');
     const ui = await makeLabel('UI');
+    const bug = await makeLabel('Bug');
     const created = await client.createTicket('MA', { title: 'Crash', labelIds: [ui.id, bug.id] });
     expect(created.labelIds).toEqual([bug.id, ui.id]);
     expect((await client.getTicket('MA-1')).ticket.labelIds).toEqual([bug.id, ui.id]);

@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { TrackerClient } from '@tracker/client';
 import { formatShortDay, toYmd } from '@tracker/shared';
 import { expect, isPhone, test } from './fixtures';
-import { group, seedProject, settled, settledScreenshot, ticketRow } from './helpers';
+import { group, seedProject, settled, settledScreenshot, showView, ticketRow } from './helpers';
 import { API_URL } from './ports';
 
 const TITLE = 'Crash when rotating the profile screen twice on a small phone in dark mode';
@@ -22,12 +22,6 @@ async function box(locator: Locator) {
   if (!found) throw new Error('The element is not rendered.');
 
   return found;
-}
-
-async function showView(page: Page, view: 'List' | 'Board'): Promise<void> {
-  const views = page.getByRole('group', { name: 'Show tickets as' });
-  await views.getByRole('button', { name: view }).click();
-  await expect(views.getByRole('button', { name: view })).toHaveAttribute('aria-pressed', 'true');
 }
 
 const ask = (agent: TrackerClient, ticketKey = 'MOB-1') =>

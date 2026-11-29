@@ -2,7 +2,15 @@ import type { Locator, Page } from '@playwright/test';
 import type { TrackerClient } from '@tracker/client';
 import { byRank } from '@tracker/shared';
 import { expect, isPhone, isTablet, test } from './fixtures';
-import { group, readActionSheet, readMenuConfirm, seedProject, settled, toast } from './helpers';
+import {
+  group,
+  readActionSheet,
+  readMenuConfirm,
+  seedProject,
+  settled,
+  showView,
+  toast,
+} from './helpers';
 
 const readySection = (page: Page) => page.getByRole('region', { name: 'Ready for you' });
 
@@ -112,10 +120,7 @@ test.describe('move all to Done', () => {
 });
 
 const showBoard = async (page: Page): Promise<void> => {
-  await page
-    .getByRole('group', { name: 'Show tickets as' })
-    .getByRole('button', { name: 'Board' })
-    .click();
+  await showView(page, 'Board');
   await expect(group(page, 'Need review')).toBeVisible();
 };
 

@@ -75,4 +75,14 @@ const snapshot = (): boolean => isTouchDevice() && (held || isEditable(document.
 // On touch devices the on-screen keyboard is up while a text field has focus.
 export const useEditingText = (): boolean => useSyncExternalStore(subscribe, snapshot, () => false);
 
+const fieldSnapshot = (): Element | null => {
+  if (!snapshot()) return null;
+
+  return isEditable(document.activeElement) ? document.activeElement : lastField;
+};
+
+// The field the keyboard is up for, or the one a held press just took focus out of.
+export const useEditedField = (): Element | null =>
+  useSyncExternalStore(subscribe, fieldSnapshot, () => null);
+
 export const lastEditedField = (): HTMLElement | null => lastField;

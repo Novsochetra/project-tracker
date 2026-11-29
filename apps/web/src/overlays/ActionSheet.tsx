@@ -1,4 +1,5 @@
 import clsx from 'clsx';
+import { Check } from 'lucide-react';
 import { m } from 'motion/react';
 import { useCallback, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,6 +19,8 @@ export interface ActionSheetAction {
   label: string;
   tone?: 'danger';
   bold?: boolean;
+  // The choice in use among rows that pick one, marked with a check as an iOS menu marks it.
+  checked?: boolean;
   onSelect: () => void;
 }
 
@@ -84,9 +87,13 @@ function ActionSheetPanel(props: ActionSheetProps & { onExited: () => void }) {
                 action.tone === 'danger' && styles.danger,
                 action.bold && styles.bold,
               )}
+              aria-current={action.checked || undefined}
               onClick={action.onSelect}
             >
               {action.label}
+              {action.checked && (
+                <Check className={styles.check} size={20} aria-hidden="true" focusable="false" />
+              )}
             </button>
           ))}
         </div>

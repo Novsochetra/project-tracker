@@ -39,7 +39,7 @@ function fakeLabelServer(labels: Label[] = []) {
         color: input.color ?? bug.color,
         template: input.template ?? '',
         instructions: input.instructions ?? '',
-        position: board.labels?.length ?? 0,
+        position: Math.min(0, ...(board.labels ?? []).map((item) => item.position)) - 1,
       };
       save([...(board.labels ?? []), label]);
 
@@ -105,6 +105,22 @@ describe('the Labels sheet', () => {
       instructions: 'Write a failing test first.',
     });
     expect(await within(sheet()).findByRole('button', { name: /^Bug/ })).toHaveFocus();
+  });
+
+  it('puts a new label at the top and scrolls it into view', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const { user } = await openSheet(fakeLabelServer([bug]));
+    await user.click(within(sheet()).getByRole('button', { name: 'Add label' }));
+    await user.type(within(sheet()).getByRole('textbox', { name: 'Label name' }), 'v1.4{Enter}');
+
+    const added = await within(sheet()).findByRole('button', { name: /^v1\.4/ });
+    const rows = within(sheet()).getAllByRole('button', { name: /^(v1\.4|Bug)/ });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toBe(added);
+    expect(added).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
   it('says when a name is taken, ignoring case', async () => {

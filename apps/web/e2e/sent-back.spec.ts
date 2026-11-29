@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { TrackerClient } from '@tracker/client';
 import { formatShortDay, toYmd } from '@tracker/shared';
 import { expect, isPhone, test } from './fixtures';
-import { group, seedProject, settled, ticketRow } from './helpers';
+import { group, seedProject, settled, showView, ticketRow } from './helpers';
 import { API_URL } from './ports';
 
 const reviewer = new TrackerClient({
@@ -14,12 +14,6 @@ const TITLE = 'Dark mode colors';
 const DUE = toYmd(new Date());
 
 const chipOf = (scope: Locator) => scope.locator('[data-verdict="changes_requested"]');
-
-async function showView(page: Page, view: 'List' | 'Board'): Promise<void> {
-  const views = page.getByRole('group', { name: 'Show tickets as' });
-  await views.getByRole('button', { name: view }).click();
-  await expect(views.getByRole('button', { name: view })).toHaveAttribute('aria-pressed', 'true');
-}
 
 async function box(locator: Locator) {
   const found = await locator.boundingBox();
