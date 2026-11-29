@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { errorMessage } from '../../api';
-import { useCreateInvite, useInvites } from '../../api/hooks/invites';
+import { useCreateInvite, useInvites, useInvitesFetching } from '../../api/hooks/invites';
 import { Button, GroupedCard } from '../../components';
 import { CreatedLink } from './CreatedLink';
 import { InviteRow } from './InviteRow';
@@ -24,6 +24,7 @@ function OpenInvites() {
 
 export function InviteSection() {
   const create = useCreateInvite();
+  const listing = useInvitesFetching();
   const headingId = useId();
 
   return (
@@ -43,6 +44,7 @@ export function InviteSection() {
           link={inviteLinkFor(create.data.secret, window.location.origin)}
           copied={INVITE_COPY}
           onDone={() => create.reset()}
+          settling={listing}
         />
       ) : (
         <Button size="lg" fullWidth disabled={create.isPending} onClick={() => create.mutate()}>

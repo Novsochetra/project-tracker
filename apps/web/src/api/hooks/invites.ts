@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  useIsFetching,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { AcceptInviteInput, CreatedInvite, Invite, SessionState } from '@tracker/shared';
 import { useApi } from '../context';
 import { queryKeys } from '../queryKeys';
@@ -10,6 +16,10 @@ export function useInvites(): TrackerQuery<Invite[]> {
 
   return useQuery({ queryKey: queryKeys.invites(), queryFn: () => client.listInvites() });
 }
+
+// Without an observer of its own, which would fetch the list again as it mounts.
+export const useInvitesFetching = (): boolean =>
+  useIsFetching({ queryKey: queryKeys.invites() }) > 0;
 
 function patchInvites(queryClient: QueryClient, change: (invites: Invite[]) => Invite[]): void {
   queryClient.setQueryData<Invite[]>(queryKeys.invites(), (invites) =>

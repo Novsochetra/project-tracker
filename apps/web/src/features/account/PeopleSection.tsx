@@ -33,6 +33,7 @@ export function PeopleSection() {
           link={resetLinkFor(make.data.secret, window.location.origin)}
           copied={RESET_COPY}
           onDone={() => make.reset()}
+          settling={users.isFetching}
         />
       )}
       {make.error && (

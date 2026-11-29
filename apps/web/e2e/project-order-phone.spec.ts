@@ -74,6 +74,19 @@ function watchList(page: Page): Promise<void> {
 const listChanges = (page: Page) =>
   page.evaluate(() => (window as unknown as { listChanges: { nodes: number } }).listChanges);
 
+// The local tracker answers a refresh in about 100 ms, which an expect polling at 100, 250 and
+// 500 ms can miss (PT-293), so the next projects read waits until the test lets it go.
+async function holdNextProjectsRead(page: Page): Promise<() => void> {
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/projects', async (route) => {
+    if (route.request().method() === 'GET') await held;
+    await route.continue();
+  });
+
+  return release;
+}
+
 interface FingerDrag {
   hold: number;
   dy: number;
@@ -220,9 +233,13 @@ test.describe('project order on a Chromium phone, with real touches', () => {
       if (request.url().endsWith('/api/projects/order')) saves += 1;
     });
 
+    const release = await holdNextProjectsRead(page);
     const beta = await centerOf(row(page, 'Beta'));
     await touchDrag(cdp, beta, { x: beta.x, y: beta.y + 240 });
-    await expect(page.getByRole('status').filter({ hasText: 'Refreshing' })).toBeAttached();
+    const refreshing = page.getByRole('status').filter({ hasText: 'Refreshing' });
+    await expect(refreshing).toBeAttached();
+    release();
+    await expect(refreshing).not.toBeAttached();
     await expect.poll(() => scrollTop(page)).toBe(0);
     await page.waitForTimeout(800);
 
