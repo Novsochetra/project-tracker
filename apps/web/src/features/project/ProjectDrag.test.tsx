@@ -2,89 +2,26 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATUS } from '../../api/test/fixtures';
 import { mockPhone, skipAnimations } from '../../overlays/testing';
-import { dropGroupsIn } from './dnd/dropGroup';
-import { DROP_ROW_ATTRIBUTE, dropRowsIn } from './dnd/dropRow';
-import { GROUP_END_ATTRIBUTE } from './dnd/listRows';
 import { resetListView } from './listViewStore';
+import {
+  endOf,
+  mockListLayout,
+  nextFrame,
+  pointer,
+  press,
+  rowButton,
+  rowOf,
+} from './test/listLayout';
 import { renderProject } from './test/renderProject';
 
 vi.mock('../projects/ProjectOptionsButton', () => ({ ProjectOptionsButton: () => null }));
 
-const HEADER = 41;
-const ROW = 44;
-const ZONE = 64;
-const GAP = 16;
-
-const box = (top: number, height: number): DOMRect => ({
-  x: 16,
-  y: top,
-  left: 16,
-  top,
-  width: 600,
-  height,
-  right: 616,
-  bottom: top + height,
-  toJSON: () => ({}),
-});
-
-// jsdom has no layout: stack the groups like the real list, header then 44px rows (or a zone).
-function layout(): Map<Element, DOMRect> {
-  const rects = new Map<Element, DOMRect>();
-  let y = 100;
-  for (const section of dropGroupsIn(document)) {
-    const top = y;
-    y += HEADER;
-    const rows = dropRowsIn(section);
-    for (const row of rows) {
-      rects.set(row, box(y, ROW));
-      row.querySelectorAll('*').forEach((child) => rects.set(child, box(y, ROW)));
-      y += ROW;
-    }
-
-    if (rows.length === 0) y += ZONE;
-    rects.set(section, box(top, y - top));
-    y += GAP;
-  }
-
-  return rects;
-}
-
-const rowOf = (id: string) =>
-  document.querySelector<HTMLElement>(`[${DROP_ROW_ATTRIBUTE}="${id}"]`);
-const endOf = (statusId: string) =>
-  document.querySelector<HTMLElement>(`[${GROUP_END_ATTRIBUTE}="${statusId}"]`);
-const rowButton = (key: string) => screen.getByRole('button', { name: new RegExp(`^${key}\\b`) });
 const location = () => screen.getByRole('status', { name: 'Location' }).textContent;
-const nextFrame = () => act(() => new Promise((resolve) => setTimeout(resolve, 40)));
-
-function pointer(type: string, clientY: number, pointerType = 'mouse') {
-  act(() => {
-    window.dispatchEvent(
-      new PointerEvent(type, { pointerId: 1, pointerType, clientX: 100, clientY, bubbles: true }),
-    );
-  });
-}
-
-function press(target: HTMLElement, clientY: number, pointerType = 'mouse') {
-  fireEvent.pointerDown(target, {
-    pointerId: 1,
-    pointerType,
-    button: 0,
-    isPrimary: true,
-    clientX: 100,
-    clientY,
-  });
-}
 
 let restore: Array<() => void> = [];
 
 beforeEach(() => {
-  const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: Element,
-  ) {
-    return layout().get(this) ?? box(0, 0);
-  });
-  restore = [skipAnimations(), mockPhone(false), () => spy.mockRestore()];
+  restore = [skipAnimations(), mockPhone(false), mockListLayout()];
 });
 
 afterEach(() => {
@@ -245,6 +182,11 @@ describe('dragging tickets', () => {
     expect(endOf(STATUS.done)?.style.paddingTop).toBe('');
     expect(rowOf('t-1')).not.toHaveAttribute('data-drag-source');
     expect(rowOf('t-1')).not.toHaveAttribute('data-drag-away');
+    // Its row unfolds back into To do, then takes its own height again.
+    expect(rowOf('t-1')).toHaveAttribute('data-arriving');
+    expect(rowOf('t-1')?.style.height).toBe('44px');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(rowOf('t-1')).not.toHaveAttribute('data-arriving');
     expect(rowOf('t-1')?.style.height).toBe('');
   });
 

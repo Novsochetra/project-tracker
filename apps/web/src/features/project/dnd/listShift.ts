@@ -68,3 +68,60 @@ export const groupsAt = (groups: readonly GroupBox[], offset: number): GroupBox[
     bottom: group.bottom + offset,
     rows: group.rows.map((row) => ({ ...row, top: row.top + offset })),
   }));
+
+export interface GroupTop {
+  statusId: string;
+  top: number;
+}
+
+// Where each row shows within its group under a placement, its slide included and the dragged
+// one left out. A live update has already changed the rows by the time it is seen, so where they
+// showed comes from the measurements taken before it.
+export function placedInGroups(
+  groups: readonly GroupBox[],
+  draggedId: string,
+  placement: Placement,
+  step: number,
+): Map<string, GroupTop> {
+  const placed = placedGroups(groups, draggedId, placement, step);
+
+  return new Map(
+    placed.flatMap((group) =>
+      group.rows
+        .filter((row) => row.id !== draggedId)
+        .map((row) => {
+          const shift = placement.shifts.get(row.id) ?? 0;
+
+          return [row.id, { statusId: group.statusId, top: row.top - group.top + shift }] as const;
+        }),
+    ),
+  );
+}
+
+// How far each row that stayed in its group moved within it, for it to glide there instead of
+// jumping. A row that is new to its group appears in its place, as it would without a drag.
+export function glideOffsets(
+  before: ReadonlyMap<string, GroupTop>,
+  after: ReadonlyMap<string, GroupTop>,
+): Map<string, number> {
+  const offsets = new Map<string, number>();
+  for (const [id, now] of after) {
+    const was = before.get(id);
+    const offset = was && was.statusId === now.statusId ? was.top - now.top : 0;
+    if (Math.abs(offset) >= 0.5) offsets.set(id, offset);
+  }
+
+  return offsets;
+}
+
+// How far down a row's computed transform has it now: a slide still running is part of the way
+// there. Anything but a plain matrix reads as the slide it was given.
+export function shownShift(transform: string, given: number): number {
+  const values = /^matrix(3d)?\((.+)\)$/.exec(transform);
+  if (!values?.[2]) return transform === 'none' ? 0 : given;
+
+  const numbers = values[2].split(',').map(Number);
+  const shift = numbers[values[1] ? 13 : 5];
+
+  return shift !== undefined && Number.isFinite(shift) ? shift : given;
+}

@@ -25,10 +25,11 @@ export function TicketList({ board }: { board: ProjectBoard }) {
   const sheets = useSheets();
   const containerRef = useRef<HTMLDivElement>(null);
   const moveTicket = useTicketMove(project.key);
-  const { drag, shown, ghostRef, startDrag } = useListDrag({
+  const { drag, shown, kept, ghostRef, startDrag } = useListDrag({
     groups: containerRef,
     scroller: scrollRef,
     tickets,
+    statuses,
     move: moveTicket,
   });
   const handleKeyDown = useKeyboardMove(project.key, view.filter, moveTicket);
@@ -58,6 +59,7 @@ export function TicketList({ board }: { board: ProjectBoard }) {
           next={nextStatus(statuses, group.status.id)}
           doneBatch={groupBatch(group.status, group.tickets, statuses)}
           drag={shown}
+          kept={kept}
           callbacks={callbacks}
           onAdd={addTicket}
         />

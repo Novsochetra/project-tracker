@@ -49,6 +49,26 @@ export function buildGroups({ dragging, ...input }: GroupsInput): TicketGroupDat
   return buildColumns(input).filter((group) => dragging || group.tickets.length > 0);
 }
 
+export interface GroupRow {
+  ticket: TicketListItem;
+  leaving: boolean;
+}
+
+// The rows a group draws: those it shows, and a kept one it now hides, which folds away.
+export function groupRows(
+  tickets: readonly TicketListItem[],
+  shown: readonly TicketListItem[],
+  kept: ReadonlySet<string> | null,
+): GroupRow[] {
+  const showing = new Set(shown.map((ticket) => ticket.id));
+
+  return tickets.flatMap((ticket): GroupRow[] => {
+    if (showing.has(ticket.id)) return [{ ticket, leaving: false }];
+
+    return kept?.has(ticket.id) ? [{ ticket, leaving: true }] : [];
+  });
+}
+
 export function nextStatus(statuses: readonly Status[], statusId: string): Status | null {
   const ordered = sortStatuses(statuses);
   const index = ordered.findIndex((status) => status.id === statusId);

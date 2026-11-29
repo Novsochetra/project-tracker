@@ -57,9 +57,10 @@ function measureGroup(section: HTMLElement, listTop: number): GroupBox {
   };
 }
 
-// Read once, after the drag's first render showed the empty groups. Offsets left from an earlier
-// frame would move what is read, so they come off first.
-export function measureList(container: HTMLElement, draggedId: string): MeasuredList {
+// Read after the drag's first render showed the empty groups, and again when the list changes.
+// Offsets left from an earlier frame would move what is read, so they come off first. A list that
+// no longer shows the dragged ticket's row keeps the slot it had.
+export function measureList(container: HTMLElement, draggedId: string, lastStep = 0): MeasuredList {
   const rows = listRows(container);
   for (const row of rows.values()) row.style.transform = '';
   const listTop = container.getBoundingClientRect().top;
@@ -74,7 +75,7 @@ export function measureList(container: HTMLElement, draggedId: string): Measured
     })),
     rows,
     ends: groupEnds(container),
-    step: dragged?.height ?? 0,
+    step: dragged?.height ?? lastStep,
   };
 }
 
@@ -101,8 +102,8 @@ export function holdSource(measured: MeasuredList, draggedId: string): void {
   if (source) source.style.height = `${measured.step}px`;
 }
 
-// Undoes the drag's look at once, for the move's own render to take over. Returns what lets the
-// parts animate again, once the rows' new places have been read.
+// Undoes the drag's look at once, for the move's own render to take over or the list to be measured
+// again. Returns what lets the parts animate again, once the rows' new places have been read.
 export function releaseList(container: HTMLElement | null): () => void {
   const ends = [...groupEnds(container).values()];
   const sources = [
@@ -119,5 +120,25 @@ export function releaseList(container: HTMLElement | null): () => void {
 
   return () => {
     for (const part of parts) part.removeAttribute(STILL_ATTRIBUTE);
+  };
+}
+
+// Reading layout makes the browser apply the styles written so far, so the next change of them
+// animates from there.
+export const applyStyles = (container: HTMLElement | null): void => {
+  container?.getBoundingClientRect();
+};
+
+// The drag's whole look comes off at once, the rows' offsets too, for the list to be measured
+// again. Returns what lets it animate again, once its new look has been written.
+export function stillList(container: HTMLElement): () => void {
+  const rows = [...listRows(container).values()];
+  for (const row of rows) row.setAttribute(STILL_ATTRIBUTE, '');
+  const animate = releaseList(container);
+
+  return () => {
+    applyStyles(container);
+    animate();
+    for (const row of rows) row.removeAttribute(STILL_ATTRIBUTE);
   };
 }

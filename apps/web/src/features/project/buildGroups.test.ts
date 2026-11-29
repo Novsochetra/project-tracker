@@ -4,6 +4,7 @@ import {
   buildColumns,
   buildGroups,
   groupRiseDelay,
+  groupRows,
   nextStatus,
   revealedRowDelay,
   type GroupsInput,
@@ -154,5 +155,26 @@ describe('rise delays', () => {
     expect(revealedRowDelay(5, 6)).toBeNull();
     expect(revealedRowDelay(5, 7)).toBe(0);
     expect(revealedRowDelay(6, 7)).toBe(18);
+  });
+});
+
+describe('groupRows', () => {
+  const group = [1, 2, 3].map((num) => listItem(num, STATUS.done, num * 1000));
+  const rows = (kept: ReadonlySet<string> | null) =>
+    groupRows(group, group.slice(0, 2), kept).map(({ ticket, leaving }) => [ticket.id, leaving]);
+
+  it('draws the rows the group shows', () => {
+    expect(rows(null)).toEqual([
+      ['t-1', false],
+      ['t-2', false],
+    ]);
+  });
+
+  it('keeps a row shown at the drop that the group now hides, leaving', () => {
+    expect(rows(new Set(['t-2', 't-3']))).toEqual([
+      ['t-1', false],
+      ['t-2', false],
+      ['t-3', true],
+    ]);
   });
 });

@@ -50,6 +50,10 @@ export interface TicketDrag {
   drag: DragState | null;
   ghostRef: GhostRef;
   startDrag: StartDrag;
+  // Ends the drag without a drop.
+  cancel: () => void;
+  // Reads the target again under a pointer that hasn't moved.
+  refresh: () => void;
 }
 
 interface Delta {
@@ -157,5 +161,8 @@ export function useTicketDrag({ environment, onDrop }: TicketDragOptions): Ticke
     sessionRef.current = new DragSession(press, env, listener);
   }, []);
 
-  return { drag, ghostRef, startDrag };
+  const cancel = useCallback(() => sessionRef.current?.cancel(), []);
+  const refresh = useCallback(() => sessionRef.current?.refresh(), []);
+
+  return { drag, ghostRef, startDrag, cancel, refresh };
 }

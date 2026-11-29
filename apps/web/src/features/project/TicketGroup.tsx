@@ -2,7 +2,7 @@ import { collapseGroup, type Status } from '@tracker/shared';
 import { useRef } from 'react';
 import type { DoneBatch } from '../ready/doneBatch';
 import { MoveAllToDone } from '../ready/MoveAllToDone';
-import { groupRiseDelay, revealedRowDelay, type TicketGroupData } from './buildGroups';
+import { groupRiseDelay, groupRows, revealedRowDelay, type TicketGroupData } from './buildGroups';
 import { DROP_GROUP_ATTRIBUTE } from './dnd/dropGroup';
 import { GROUP_END_ATTRIBUTE } from './dnd/listRows';
 import type { DragState } from './dnd/useTicketDrag';
@@ -24,13 +24,26 @@ export interface TicketGroupProps {
   next: Status | null;
   doneBatch: DoneBatch | null;
   drag: DragState | null;
+  // The rows shown when a ticket was dropped, drawn through the drop's settle.
+  kept: ReadonlySet<string> | null;
   callbacks: RowCallbacks;
   onAdd: (statusId: string) => void;
 }
 
 export function TicketGroup(props: TicketGroupProps) {
-  const { projectKey, group, index, rise, searching, next, doneBatch, drag, callbacks, onAdd } =
-    props;
+  const {
+    projectKey,
+    group,
+    index,
+    rise,
+    searching,
+    next,
+    doneBatch,
+    drag,
+    kept,
+    callbacks,
+    onAdd,
+  } = props;
   const { status, tickets } = group;
   const ref = useRef<HTMLElement>(null);
   const footerRef = useRef<HTMLButtonElement>(null);
@@ -71,13 +84,14 @@ export function TicketGroup(props: TicketGroupProps) {
         }
       />
       {drag && tickets.length === 0 && <DropZone name={status.name} targeted={target !== null} />}
-      {collapsed.shown.map((ticket, row) => (
+      {groupRows(tickets, collapsed.shown, kept).map(({ ticket, leaving }, row) => (
         <TicketRow
           key={ticket.id}
           ticket={ticket}
           status={status}
           next={next}
           dragged={drag?.ticket.id === ticket.id}
+          leaving={leaving}
           riseDelay={revealedRowDelay(row, tickets.length)}
           callbacks={callbacks}
         />
