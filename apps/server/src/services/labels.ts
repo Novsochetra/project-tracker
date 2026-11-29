@@ -20,8 +20,9 @@ import { toLabel } from './mappers';
 type CreateLabelValues = z.output<typeof createLabelInput>;
 type UpdateLabelValues = z.output<typeof updateLabelInput>;
 
-const nextPosition = (labels: readonly LabelRow[]): number =>
-  labels.reduce((max, label) => Math.max(max, label.position + 1), 0);
+// A new label goes above the others, so the newest release label leads every list.
+const topPosition = (labels: readonly LabelRow[]): number =>
+  labels.reduce((min, label) => Math.min(min, label.position - 1), 0);
 
 function assertUniqueName(labels: readonly LabelRow[], name: string, exceptId?: string): void {
   const clash = findLabelByName(labels, name);
@@ -49,7 +50,7 @@ export async function createLabel(
       color: input.color ?? STATUS_COLORS[labels.length % STATUS_COLORS.length] ?? STATUS_COLORS[0],
       template: input.template,
       instructions: input.instructions,
-      position: nextPosition(labels),
+      position: topPosition(labels),
       createdAt: ctx.now(),
     };
     await insertLabel(trx, row);
