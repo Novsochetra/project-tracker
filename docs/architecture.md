@@ -479,6 +479,8 @@ Status changes made by the dropdown, claiming, submitting or reviewing put the t
 
 ## 5. Web app structure (`apps/web/src`)
 
+The app targets the browsers of Vite's default build target: Safari and iOS 16.4 or later, and current Chrome, Edge and Firefox. The design relies on them (`color-mix`, container queries, `:has`), and so does the list drag's motion, whose glides add to the drag's own slides with the Web Animations `composite: 'add'` (PT-290). A browser without Web Animations shows each change at once.
+
 | Folder        | What                                                                                                                                                                                            |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `design/`     | `tokens.css` (all design tokens), `base.css`, `motion.css`                                                                                                                                      |
