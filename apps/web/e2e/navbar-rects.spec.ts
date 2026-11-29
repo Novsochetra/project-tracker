@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, isPhone, test } from './fixtures';
+import { expectBigEnoughToTap } from './helpers';
 
 const NAMES: Record<string, string> = {
   NA: 'Marketing website redesign',
@@ -50,8 +51,7 @@ test.describe('phone nav bar with a long project name', () => {
         for (const label of ['Back to Projects', 'Project options']) {
           const button = bar.getByRole('button', { name: label });
           const buttonBox = await box(button);
-          expect(buttonBox.width, label).toBeGreaterThanOrEqual(43.5);
-          expect(buttonBox.height, label).toBeGreaterThanOrEqual(43.5);
+          expectBigEnoughToTap(buttonBox, label);
           expect(buttonBox.x + buttonBox.width, label).toBeLessThanOrEqual(width);
           expect(apart(titleBox, buttonBox), `${label} vs title`).toBe(true);
           expect(

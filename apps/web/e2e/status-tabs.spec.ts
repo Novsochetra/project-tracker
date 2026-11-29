@@ -1,7 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 import type { TrackerClient } from '@tracker/client';
 import { expect, isPhone, test } from './fixtures';
-import { createTicketInSheet, group, readActionSheet, seedProject, ticketRow } from './helpers';
+import {
+  createTicketInSheet,
+  expectTallEnoughToTap,
+  group,
+  readActionSheet,
+  seedProject,
+  ticketRow,
+} from './helpers';
 
 const tabs = (page: Page) => page.getByRole('toolbar', { name: 'Filter tickets' });
 const tab = (page: Page, name: string) =>
@@ -171,7 +178,7 @@ test.describe('status tabs', () => {
     expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await pageScrollsSideways(page)).toBe(false);
     for (const button of await row.getByRole('button').all()) {
-      expect((await box(button)).height).toBeGreaterThanOrEqual(44);
+      expectTallEnoughToTap(await box(button));
     }
 
     const rowBox = await box(row);
