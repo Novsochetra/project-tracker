@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Icon } from '../../components';
 import { NavBarButton } from '../../navigation';
 import { ActionSheet, type ActionSheetAction } from '../../overlays';
+import { playSound } from '../../sound';
+import { setViewMode, useViewMode, type ViewMode } from '../project/viewModeStore';
 import { deleteSheetCaption } from './projectOptions';
 import styles from './ProjectOptionsSheet.module.css';
 import { useProjectOptions, type ProjectOptions } from './useProjectOptions';
@@ -10,6 +12,7 @@ import { useProjectOptions, type ProjectOptions } from './useProjectOptions';
 interface SheetActions {
   close: () => void;
   confirm: () => void;
+  view: ActionSheetAction;
 }
 
 // The action sheet hands focus back to its trigger after it closes; opening the next sheet in a
@@ -21,8 +24,9 @@ const afterClose =
     window.setTimeout(action, 0);
   };
 
-function menuActions(options: ProjectOptions, { close, confirm }: SheetActions) {
+function menuActions(options: ProjectOptions, { close, confirm, view }: SheetActions) {
   const actions: ActionSheetAction[] = [
+    view,
     { label: 'Edit project', onSelect: afterClose(close, options.edit) },
     { label: 'Manage statuses', onSelect: afterClose(close, options.manageStatuses) },
     { label: 'Manage labels', onSelect: afterClose(close, options.manageLabels) },
@@ -33,11 +37,27 @@ function menuActions(options: ProjectOptions, { close, confirm }: SheetActions) 
   return actions;
 }
 
+// A phone's List/Board choice, as Notes offers "View as Gallery" in its menu (PT-296). The choice
+// sounds, not the sheet closing.
+function useViewAction(projectKey: string, close: () => void): ActionSheetAction {
+  const other: ViewMode = useViewMode(projectKey) === 'list' ? 'board' : 'list';
+
+  return {
+    label: other === 'list' ? 'View as list' : 'View as board',
+    onSelect: () => {
+      close();
+      playSound('tick');
+      setViewMode(projectKey, other);
+    },
+  };
+}
+
 export function ProjectOptionsSheet({ projectKey }: { projectKey: string }) {
   const options = useProjectOptions(projectKey);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const close = () => setOpen(false);
+  const view = useViewAction(projectKey, close);
   const show = () => {
     setConfirming(false);
     options.resetDelete();
@@ -71,7 +91,7 @@ export function ProjectOptionsSheet({ projectKey }: { projectKey: string }) {
         actions={
           confirming
             ? [deleteAction]
-            : menuActions(options, { close, confirm: () => setConfirming(true) })
+            : menuActions(options, { close, confirm: () => setConfirming(true), view })
         }
       />
     </>

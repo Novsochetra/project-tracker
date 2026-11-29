@@ -1,12 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, isPhone, test } from './fixtures';
-import { activity, group, seedProject, ticketRow, toast } from './helpers';
+import { activity, group, seedProject, showView, ticketRow, toast } from './helpers';
 
 const showBoard = async (page: Page): Promise<void> => {
-  await page
-    .getByRole('group', { name: 'Show tickets as' })
-    .getByRole('button', { name: 'Board' })
-    .click();
+  await showView(page, 'Board');
   await expect(group(page, 'Need review')).toBeVisible();
 };
 

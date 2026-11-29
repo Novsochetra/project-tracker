@@ -1,0 +1,22 @@
+/* A glass capsule as tall as the New ticket button beside it, floating over the tickets as iOS 26's
+   bottom search does. `label` outranks the field's own phone rules. */
+label.search {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  min-height: var(--floating-button);
+  padding: 0 var(--space-4);
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  background: var(--bar-bg);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-lifted);
+  pointer-events: auto;
+}
+
+label.search:focus-within {
+  border-color: transparent;
+  box-shadow: var(--shadow-lifted), var(--focus-halo);
+}

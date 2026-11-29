@@ -6,6 +6,7 @@ import { useIsPhone } from '../../lib/media';
 import { FloatingButton } from '../../components/FloatingButton';
 import { BottomBar, NavBar } from '../../navigation';
 import { ProjectOptionsButton } from '../projects/ProjectOptionsButton';
+import { BottomSearch } from './BottomSearch';
 import styles from './ProjectScreen.module.css';
 
 // New ticket is the floating button's, so the nav bar keeps only the project's options (PT-215: one
@@ -23,8 +24,10 @@ export function ProjectNavBar({ project }: { project: Project }) {
 export function ProjectBottomBar({ projectKey }: { projectKey: string }) {
   const sheets = useSheets();
 
+  // Search sits at the bottom with New ticket, within a thumb's reach (PT-296).
   return (
-    <BottomBar floating>
+    <BottomBar floating wide>
+      <BottomSearch projectKey={projectKey} />
       <FloatingButton
         icon={Plus}
         aria-label="New ticket"

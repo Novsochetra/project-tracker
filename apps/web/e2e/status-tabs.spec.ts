@@ -1,17 +1,21 @@
 import type { Locator, Page } from '@playwright/test';
 import type { TrackerClient } from '@tracker/client';
 import { expect, isPhone, test } from './fixtures';
-import { createTicketInSheet, group, readActionSheet, seedProject, ticketRow } from './helpers';
+import {
+  createTicketInSheet,
+  group,
+  readActionSheet,
+  seedProject,
+  showView,
+  ticketRow,
+} from './helpers';
 
 const tabs = (page: Page) => page.getByRole('toolbar', { name: 'Filter tickets' });
 const tab = (page: Page, name: string) =>
   tabs(page).getByRole('button', { name: new RegExp(`^${name} \\d`) });
 
 const showBoard = async (page: Page): Promise<void> => {
-  await page
-    .getByRole('group', { name: 'Show tickets as' })
-    .getByRole('button', { name: 'Board' })
-    .click();
+  await showView(page, 'Board');
   await expect(page.locator('[data-board]')).toBeVisible();
 };
 

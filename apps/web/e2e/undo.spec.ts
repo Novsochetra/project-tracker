@@ -10,6 +10,7 @@ import {
   recordClicks,
   seedProject,
   settled,
+  showView,
   ticketRow,
   toast,
 } from './helpers';
@@ -54,10 +55,7 @@ const seed = (api: TrackerClient) =>
   ]);
 
 async function moveOnBoard(page: Page): Promise<Locator> {
-  await page
-    .getByRole('group', { name: 'Show tickets as' })
-    .getByRole('button', { name: 'Board' })
-    .click();
+  await showView(page, 'Board');
   const handle = page.getByRole('button', { name: 'Move MOB-2. Drag, or use the arrow keys.' });
   await handle.focus();
   await page.keyboard.press('ArrowRight');
@@ -276,12 +274,11 @@ const seedTablet = (api: TrackerClient) =>
   );
 
 async function undoOnList(page: Page): Promise<Box & { x: number; width: number }> {
-  const view = page.getByRole('group', { name: 'Show tickets as' });
-  await view.getByRole('button', { name: 'Board' }).click();
+  await showView(page, 'Board');
   await page.getByRole('button', { name: 'Move MOB-6. Drag, or use the arrow keys.' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(toast(page, 'MOB-6 moved to In progress')).toBeVisible();
-  await view.getByRole('button', { name: 'List' }).click();
+  await showView(page, 'List');
   const undo = page.getByRole('button', { name: 'Undo' });
   await settled(undo);
 

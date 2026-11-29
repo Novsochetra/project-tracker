@@ -70,7 +70,8 @@ async function expectNoScroll(page: Page, path: string): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-const filterRow = (page: Page) => page.getByLabel('Search tickets');
+// The status tabs: on a phone the search is in the bottom bar (PT-296).
+const filterRow = (page: Page) => page.getByRole('toolbar', { name: 'Filter tickets' });
 
 async function openEmptyProject(page: Page): Promise<Box> {
   await page.goto('/p/WEB');
@@ -109,7 +110,7 @@ test('an empty status tab and a search with no match still read under the filter
   const noneInDone = page.getByText('No tickets in Done');
   await expect(noneInDone).toBeVisible();
   const below = async (target: Locator) =>
-    (await boxOf(target)).top - (await boxOf(page.getByLabel('Search tickets'))).bottom;
+    (await boxOf(target)).top - (await boxOf(filterRow(page))).bottom;
   expect(await below(noneInDone)).toBeLessThanOrEqual(64);
   await expectNoScroll(page, '/p/MOB');
   await shot(page, info, 'empty-status-tab');

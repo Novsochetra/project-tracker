@@ -3,36 +3,44 @@ import { useRef, type ReactNode } from 'react';
 import { useIsPhone } from '../lib/media';
 import styles from './BottomBar.module.css';
 import { useRegisterBottomBar } from './bottomBarStore';
+import { useBarPlacement, type BarPlacement } from './barPlacement';
 import { useKeepFieldInSight, useKeepSentFormInSight } from './keepFieldInSight';
 import { useOptionalScreen } from './ScreenContext';
-import { useEditingText } from './useEditingText';
 
 export interface BottomBarProps {
   children: ReactNode;
   // One round button over the screen's bottom right corner instead of a bar across it.
   floating?: boolean;
+  // A floating bar that also holds a field, such as a search, left of its button.
+  wide?: boolean;
 }
 
-export function BottomBar({ children, floating = false }: BottomBarProps) {
+const barData = ({ id, hidden, style }: BarPlacement, floating: boolean) => ({
+  'data-bottom-bar': id,
+  'data-floating': floating || undefined,
+  'data-hidden': hidden || undefined,
+  'data-lifted': style ? '' : undefined,
+});
+
+export function BottomBar({ children, floating = false, wide = false }: BottomBarProps) {
   const isPhone = useIsPhone();
   const screen = useOptionalScreen();
   const isTop = screen?.isTop ?? true;
-  // The keyboard covers the bar anyway; sliding it away keeps it off the field being edited.
-  const editing = useEditingText();
+  const placement = useBarPlacement();
+  const { editing, hidden } = placement;
   const barRef = useRef<HTMLDivElement>(null);
   useRegisterBottomBar(isPhone && isTop && !editing);
-  useKeepFieldInSight(barRef, screen?.scrollRef, editing);
+  useKeepFieldInSight(barRef, screen?.scrollRef, hidden);
   useKeepSentFormInSight(barRef, screen?.scrollRef, isPhone && isTop);
   if (!isPhone) return null;
 
   return (
     <div
       ref={barRef}
-      className={clsx(styles.bar, floating && styles.floating)}
-      data-bottom-bar=""
-      data-floating={floating || undefined}
-      data-hidden={editing || undefined}
-      inert={editing}
+      className={clsx(styles.bar, floating && styles.floating, wide && styles.wide)}
+      style={placement.style}
+      inert={hidden}
+      {...barData(placement, floating)}
     >
       {children}
     </div>

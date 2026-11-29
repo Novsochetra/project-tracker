@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { currentPath, projectSummary, renderWithApp } from '../../app/test/harness';
 import { readMenuConfirm } from '../../components/Popover/testing';
 import { mockPhone, readActionSheet, skipAnimations } from '../../overlays/testing';
+import { getViewMode, setViewMode } from '../project/viewModeStore';
 import { ProjectOptionsButton } from './ProjectOptionsButton';
 
 let restore: Array<() => void> = [];
@@ -113,6 +114,7 @@ describe('Project options in the phone nav bar', () => {
       .getAllByRole('button')
       .map((action) => action.textContent);
     expect(actions).toEqual([
+      'View as board',
       'Edit project',
       'Manage statuses',
       'Manage labels',
@@ -120,6 +122,24 @@ describe('Project options in the phone nav bar', () => {
       'Delete project',
       'Cancel',
     ]);
+  });
+
+  it('switches between list and board, then offers the other one', async () => {
+    restore.push(() => setViewMode('MOB', 'list'));
+    const user = userEvent.setup();
+    renderOptions('navbar');
+    await user.click(screen.getByRole('button', { name: 'Project options' }));
+    await readActionSheet();
+    await user.click(screen.getByRole('button', { name: 'View as board' }));
+    expect(getViewMode('MOB')).toBe('board');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Project options' })).not.toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Project options' }));
+    await readActionSheet();
+    await user.click(screen.getByRole('button', { name: 'View as list' }));
+    expect(getViewMode('MOB')).toBe('list');
   });
 
   it('closes the action sheet before opening the edit sheet', async () => {

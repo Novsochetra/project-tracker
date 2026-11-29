@@ -1,9 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Plus } from 'lucide-react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FloatingButton } from '../components/FloatingButton';
+import { NO_HOVER_QUERY, PHONE_QUERY } from '../lib/media';
 import { mockPhone } from '../overlays/testing';
 import { BottomBar } from './BottomBar';
 import { useBottomBarVisible } from './bottomBarStore';
@@ -119,6 +120,71 @@ describe('BottomBar', () => {
     );
     expect(screen.queryByRole('button', { name: 'New ticket' })).not.toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Bar' })).toHaveTextContent('flat');
+  });
+});
+
+// A phone with an on-screen keyboard 300px tall, as iOS reports it: the visual viewport shrinks
+// and the layout viewport stays.
+function mockTouchPhoneWithKeyboard(): () => void {
+  const media = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  const viewport = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: query === PHONE_QUERY || query === NO_HOVER_QUERY,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+  Object.defineProperty(window, 'visualViewport', {
+    configurable: true,
+    value: {
+      height: window.innerHeight - 300,
+      offsetTop: 0,
+      scale: 1,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
+  });
+
+  return () => {
+    if (media) Object.defineProperty(window, 'matchMedia', media);
+    if (viewport) Object.defineProperty(window, 'visualViewport', viewport);
+    else Reflect.deleteProperty(window, 'visualViewport');
+  };
+}
+
+describe('BottomBar with a field of its own', () => {
+  const renderBar = () =>
+    render(
+      <>
+        <input aria-label="Title" />
+        <BottomBar floating wide>
+          <input type="search" aria-label="Search tickets" />
+          <FloatingButton icon={Plus} aria-label="New ticket" onClick={() => undefined} />
+        </BottomBar>
+      </>,
+    );
+  const bar = () => screen.getByRole('searchbox').closest<HTMLElement>('[data-bottom-bar]')!;
+
+  it('stays while its own field is edited, riding on the keyboard', () => {
+    restore = mockTouchPhoneWithKeyboard();
+    renderBar();
+    expect(bar()).not.toHaveAttribute('data-lifted');
+    act(() => screen.getByRole('searchbox').focus());
+    expect(bar()).not.toHaveAttribute('data-hidden');
+    expect(bar()).toHaveAttribute('data-lifted');
+    expect(bar().style.getPropertyValue('--bar-keyboard')).toBe('300px');
+  });
+
+  it('slides away while a field outside it is edited', () => {
+    restore = mockTouchPhoneWithKeyboard();
+    renderBar();
+    act(() => screen.getByRole('textbox', { name: 'Title' }).focus());
+    expect(bar()).toHaveAttribute('data-hidden');
+    expect(bar()).not.toHaveAttribute('data-lifted');
   });
 });
 
