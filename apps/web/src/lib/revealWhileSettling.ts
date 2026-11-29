@@ -85,6 +85,7 @@ function follow(element: HTMLElement, scroller: HTMLElement, limit: number): Rev
     hidden = hiddenPart(box, view);
     triedAt = null;
     if (hidden <= ROUNDING || (before !== null && hidden >= before - ROUNDING)) return;
+
     if (box.bottom - box.top > view.bottom - view.top) {
       end();
       return;
