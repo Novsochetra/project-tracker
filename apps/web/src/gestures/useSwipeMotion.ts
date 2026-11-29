@@ -11,7 +11,9 @@ export interface SwipeMotion {
   setFull: (value: boolean) => void;
 }
 
-const SNAP = { visualDuration: 0.32, restDelta: 0.5 };
+// A snapping row counts as at rest within half a pixel of its target; useSwipeRow reads the same.
+export const SNAP_REST_PX = 0.5;
+const SNAP = { visualDuration: 0.32, restDelta: SNAP_REST_PX };
 const EXPAND = { visualDuration: 0.22, restDelta: 0.001 };
 
 export function useSwipeMotion(): SwipeMotion {

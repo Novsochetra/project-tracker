@@ -1,12 +1,14 @@
 import type { DropTarget } from '@tracker/shared';
 import type { RefObject } from 'react';
-import { isPhoneNow } from '../../../lib/media';
-import { shownTops } from '../../projects/reorder/reorderRows';
+import { isPhoneNow, prefersReducedMotionNow } from '../../../lib/media';
 import { autoScrollStep, scrollAlong } from './autoScroll';
 import { dropTargetAt, sameTarget } from './dropTarget';
-import { holdSource, listRows, measureList, showPlacement, topInGroup } from './listRows';
+import { glideList } from './listGlide';
+import { readAtRest } from './listMotion';
+import { holdSource, measureList, showPlacement, stillList } from './listRows';
 import type { MeasuredList } from './listRows';
 import { groupsAt, listPlacement, NO_PLACEMENT, placedGroups, type Placement } from './listShift';
+import type { ListSnapshot } from './listSnapshot';
 import type { TicketDragEnvironment } from './useTicketDrag';
 
 export interface ListElements {
@@ -18,19 +20,16 @@ export interface ListDragSession {
   env: TicketDragEnvironment;
   // After the drag's first render, which shows the empty groups' drop zones.
   measure: () => void;
+  // After a render that changed the list under the drag or the held drop, such as a live update.
+  // `before` is where the list showed things just ahead of it; `retarget` reads the target under
+  // the pointer again (while dragging), else the drop's target stays.
+  remeasure: (before: ListSnapshot, retarget: boolean) => void;
 }
 
-// Each row's top within its group as the list shows it now, the dragged one left out.
-export function shownInGroups(container: HTMLElement | null, ticketId: string) {
-  const shown = shownTops(listRows(container), topInGroup);
-  shown.delete(ticketId);
-
-  return shown;
-}
-
-// Rows are measured once. Each frame reads only where the list is (it scrolls) and writes
-// transforms, so the rows slide aside to open the gap where the ticket lands; only crossing into
-// another group folds its row away and grows that group, which the measurements account for.
+// Rows are measured when the drag starts, and again only when the list changes under it. Each
+// frame reads only where the list is (it scrolls) and writes transforms, so the rows slide aside to
+// open the gap where the ticket lands; only crossing into another group folds its row away and
+// grows that group, which the measurements account for.
 export function listDrag(
   { groups, scroller }: ListElements,
   ticketId: string,
@@ -48,7 +47,9 @@ export function listDrag(
     showPlacement(measured, ticketId, placement);
   };
 
-  let asked = { y: NaN, offset: NaN, target: null as DropTarget | null };
+  const NOT_ASKED = { y: NaN, offset: NaN, target: null as DropTarget | null };
+  let asked = NOT_ASKED;
+  let pointerY: number | null = null;
 
   // A group that grows or shrinks moves the rows under a still pointer, so the target stays what
   // the list shows until the pointer or the list moves: a drop lands where the gap is.
@@ -66,7 +67,11 @@ export function listDrag(
   };
 
   const env: TicketDragEnvironment = {
-    targetAt: (point) => targetAt(point.y),
+    targetAt: (point) => {
+      pointerY = point.y;
+
+      return targetAt(point.y);
+    },
     autoScroll: (point) =>
       scrollAlong(scroller.current, 'y', autoScrollStep(point.y, window.innerHeight, isPhoneNow())),
     follow,
@@ -77,9 +82,34 @@ export function listDrag(
     const container = groups.current;
     if (measured || !container) return;
 
-    measured = measureList(container, ticketId);
+    measured = readAtRest(container, () => measureList(container, ticketId));
     holdSource(measured, ticketId);
   };
 
-  return { env, measure };
+  // The list is measured again without the drag's look (and at the end of its glides), which comes
+  // back for the last target so the groups lie as they showed, and then for the target under the
+  // pointer: the gap stays under the ticket, as iOS keeps a lifted row's place under the finger,
+  // and the drop names the new rows. Then everything glides from where it showed.
+  const remeasure = (before: ListSnapshot, retarget: boolean): void => {
+    const container = groups.current;
+    if (!measured || !container) return;
+
+    const step = measured.step;
+    const animate = stillList(container);
+    measured = readAtRest(container, () => measureList(container, ticketId, step));
+    holdSource(measured, ticketId);
+
+    placement = listPlacement(measured.shiftGroups, ticketId, shownTarget, measured.step);
+    if (retarget && pointerY !== null) {
+      asked = NOT_ASKED;
+      shownTarget = targetAt(pointerY);
+      placement = listPlacement(measured.shiftGroups, ticketId, shownTarget, measured.step);
+    }
+
+    showPlacement(measured, ticketId, placement);
+    if (!prefersReducedMotionNow()) glideList(container, before, ticketId);
+    animate();
+  };
+
+  return { env, measure, remeasure };
 }

@@ -87,24 +87,23 @@ describe.each(DIALECTS)('comments and activity (%s)', (dialect) => {
     ]);
   });
 
-  it('can move a ticket image into a comment but not an image of another ticket', async () => {
+  // PT-279: it moved before, so deleting the comment deleted the ticket's image with it.
+  it('keeps a ticket image off a comment, as an image of another ticket', async () => {
     const own = await upload(ticket.key);
-    const comment = await api
-      .client()
-      .addComment(ticket.key, { text: 'see', attachmentIds: [own.id] });
-    expect(comment.attachments.map((attachment) => attachment.id)).toEqual([own.id]);
-
     const other = await api.client().createTicket('MA', { title: 'Other' });
     const foreign = await upload(other.key);
-    const res = await api.post<ErrorBody>(`/api/tickets/${ticket.key}/comments`, {
-      text: 'steal',
-      attachmentIds: [foreign.id],
-    });
-    expect(res.status).toBe(400);
-    const comments = (await api.client().getTicket(ticket.key)).activity.filter(
-      (activity) => activity.type === 'comment',
-    );
-    expect(comments).toHaveLength(1);
+
+    for (const id of [own.id, foreign.id]) {
+      const res = await api.post<ErrorBody>(`/api/tickets/${ticket.key}/comments`, {
+        text: 'steal',
+        attachmentIds: [id],
+      });
+      expect(res.status, id).toBe(400);
+    }
+
+    const detail = await api.client().getTicket(ticket.key);
+    expect(detail.activity.filter((activity) => activity.type === 'comment')).toEqual([]);
+    expect(detail.attachments.map((attachment) => attachment.id)).toEqual([own.id]);
   });
 
   it('edits only comments and marks them edited', async () => {

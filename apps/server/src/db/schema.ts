@@ -84,6 +84,9 @@ export interface AttachmentRow {
   createdAt: number;
   // Who uploaded it: a file on no ticket yet is only theirs.
   userId: string | null;
+  // The API token that uploaded it, which alone may attach it while it is pending; null for the
+  // person's session (0040).
+  uploadedByTokenId: string | null;
 }
 
 export interface Database extends AuthTables, LabelTables, PushTables, QuestionTables {

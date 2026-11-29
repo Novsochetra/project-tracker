@@ -59,6 +59,7 @@ const PHOTO: AttachmentRow = {
   position: 3,
   createdAt: 1000,
   userId: null,
+  uploadedByTokenId: null,
 };
 
 const NOTES: AttachmentRow = {

@@ -82,6 +82,11 @@ export class DragSession {
     this.finish(false);
   }
 
+  // A frame for a pointer that hasn't moved, after what is under it changed.
+  refresh(): void {
+    this.schedule();
+  }
+
   private readonly onMove = (event: PointerEvent): void => {
     if (event.pointerId !== this.press.pointerId) return;
     this.pointer = { x: event.clientX, y: event.clientY };

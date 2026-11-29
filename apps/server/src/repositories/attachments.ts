@@ -57,24 +57,51 @@ export const listActivityAttachments = (db: Db, activityId: string) =>
     .orderBy('id')
     .execute();
 
-const pendingOf = (uploader: UserScope) => (eb: ExpressionBuilder<Database, 'attachments'>) =>
+// Whoever uploads a file: the user it is for, and the API token it came with (null for the
+// person's session).
+export interface Uploader {
+  userId: UserScope;
+  tokenId: string | null;
+}
+
+type AttachmentColumn = 'userId' | 'uploadedByTokenId';
+
+const isValue =
+  (column: AttachmentColumn, value: string | null) =>
+  (eb: ExpressionBuilder<Database, 'attachments'>) =>
+    value === null ? eb(column, 'is', null) : eb(column, '=', value);
+
+const pendingOf = (uploader: Uploader) => (eb: ExpressionBuilder<Database, 'attachments'>) =>
   eb.and([
     eb('ticketId', 'is', null),
-    uploader === null ? eb('userId', 'is', null) : eb('userId', '=', uploader),
+    eb('activityId', 'is', null),
+    isValue('userId', uploader.userId)(eb),
+    isValue('uploadedByTokenId', uploader.tokenId)(eb),
   ]);
 
+export type LinkableAttachment = Pick<
+  AttachmentRow,
+  'id' | 'ticketId' | 'activityId' | 'uploadedByTokenId'
+>;
+
 // Another user's file counts as missing, so the answer never tells that its id exists.
-export async function reachableAttachmentIds(
+export async function listReachableAttachments(
   db: Db,
   ids: readonly string[],
   scope: UserScope,
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  const rows = await db
+): Promise<LinkableAttachment[]> {
+  if (ids.length === 0) return [];
+
+  return db
     .selectFrom('attachments')
     .leftJoin('tickets', 'tickets.id', 'attachments.ticketId')
     .leftJoin('projects', 'projects.id', 'tickets.projectId')
-    .select('attachments.id')
+    .select([
+      'attachments.id',
+      'attachments.ticketId',
+      'attachments.activityId',
+      'attachments.uploadedByTokenId',
+    ])
     .where('attachments.id', 'in', [...ids])
     .where((eb) => {
       const mine = (column: 'attachments.userId' | 'projects.ownerId') =>
@@ -86,8 +113,37 @@ export async function reachableAttachmentIds(
       ]);
     })
     .execute();
+}
+
+export async function reachableAttachmentIds(
+  db: Db,
+  ids: readonly string[],
+  scope: UserScope,
+): Promise<Set<string>> {
+  const rows = await listReachableAttachments(db, ids, scope);
 
   return new Set(rows.map((row) => row.id));
+}
+
+export type AttachmentPlace = Pick<AttachmentRow, 'ticketId' | 'activityId' | 'position'>;
+
+// The condition is in the UPDATE itself, so of two requests that claim one upload at once only
+// one changes the row: on Postgres the second waits for the first's row lock, then finds the file
+// no longer pending.
+export async function claimPendingUpload(
+  db: Db,
+  id: string,
+  place: AttachmentPlace,
+  uploader: Uploader,
+): Promise<boolean> {
+  const result = await db
+    .updateTable('attachments')
+    .set(place)
+    .where('id', '=', id)
+    .where(pendingOf(uploader))
+    .executeTakeFirst();
+
+  return Number(result.numUpdatedRows) === 1;
 }
 
 export async function nextTicketPosition(db: Db, ticketId: string): Promise<number> {
@@ -99,30 +155,6 @@ export async function nextTicketPosition(db: Db, ticketId: string): Promise<numb
     .executeTakeFirst();
 
   return row?.last === null || row?.last === undefined ? 0 : Number(row.last) + 1;
-}
-
-// Files upload side by side and arrive in any order, so their place comes from `ids`, the order
-// they were picked in.
-export async function linkAttachments(
-  db: Db,
-  ids: readonly string[],
-  target: { ticketId: string; activityId: string | null; uploader: UserScope },
-  firstPosition = 0,
-): Promise<number> {
-  const { ticketId, activityId, uploader } = target;
-  let linked = 0;
-  for (const [index, id] of ids.entries()) {
-    const result = await db
-      .updateTable('attachments')
-      .set({ ticketId, activityId, position: firstPosition + index })
-      .where('id', '=', id)
-      .where('activityId', 'is', null)
-      .where((eb) => eb.or([pendingOf(uploader)(eb), eb('ticketId', '=', ticketId)]))
-      .executeTakeFirst();
-    linked += Number(result.numUpdatedRows);
-  }
-
-  return linked;
 }
 
 export async function deleteAttachmentRows(db: Db, ids: readonly string[]): Promise<void> {

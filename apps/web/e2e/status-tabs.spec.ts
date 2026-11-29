@@ -3,6 +3,7 @@ import type { TrackerClient } from '@tracker/client';
 import { expect, isPhone, test } from './fixtures';
 import {
   createTicketInSheet,
+  expectTallEnoughToTap,
   group,
   readActionSheet,
   seedProject,
@@ -175,7 +176,7 @@ test.describe('status tabs', () => {
     expect(await row.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
     expect(await pageScrollsSideways(page)).toBe(false);
     for (const button of await row.getByRole('button').all()) {
-      expect((await box(button)).height).toBeGreaterThanOrEqual(44);
+      expectTallEnoughToTap(await box(button));
     }
 
     const rowBox = await box(row);

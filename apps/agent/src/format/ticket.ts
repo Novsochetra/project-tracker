@@ -16,6 +16,11 @@ import {
 } from './attachments';
 import { SEP } from './text';
 
+// The description at its limit (50,000), the text files' budget (40,000) and the old descriptions'
+// (20,000), with room for the lines around them, tested with 20 kept edits. Each further kept edit
+// adds one short line, and instructions, comments, reports and reviews come on top (PT-294).
+export const TICKET_TEXT_BOUND_CHARS = 120_000;
+
 const ticketLabels = ({ ticket, labels }: TicketDetail) => labelsOf(labels ?? [], ticket.labelIds);
 
 function fieldsLine(detail: TicketDetail): string {

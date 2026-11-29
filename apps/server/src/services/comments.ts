@@ -16,7 +16,7 @@ import {
 import { listActivityAttachments, storageKeysOfActivity } from '../repositories/attachments';
 import { updateTicketRow } from '../repositories/tickets';
 import { removeFiles } from '../storage/fileStorage';
-import { attachUploads } from './attachmentLinks';
+import { attachUploads, uploaderOf } from './attachmentLinks';
 import { inTransaction, notify, type UserContext } from './context';
 import { requireActivity, requireTicket, requireTicketById, type TicketRef } from './lookups';
 import { toActivity } from './mappers';
@@ -54,7 +54,7 @@ export async function addComment(
     });
     const [row] = written.activities;
     if (!row) throw new Error('The comment was not written.');
-    const target = { ticketId: ref.ticket.id, activityId: row.id, uploader: ctx.scope };
+    const target = { ticketId: ref.ticket.id, activityId: row.id, uploader: uploaderOf(ctx) };
     await attachUploads(trx, input.attachmentIds, target);
 
     return { ref, activity: toActivity(row, await listActivityAttachments(trx, row.id)) };

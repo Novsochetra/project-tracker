@@ -4,6 +4,10 @@ export const SEP = ' · ';
 
 export { formatBytes } from '@tracker/shared';
 
+const NUMBER = new Intl.NumberFormat('en-US');
+
+export const formatCount = (count: number): string => NUMBER.format(count);
+
 const pad = (value: number): string => String(value).padStart(2, '0');
 
 export function formatTime(timestamp: number): string {
@@ -29,4 +33,18 @@ export function fenced(text: string): string {
   const fence = '`'.repeat(Math.max(3, longestBacktickRun(text) + 1));
 
   return `${fence}\n${text.replace(/\r?\n$/, '')}\n${fence}`;
+}
+
+const ENDS_IN_HIGH_SURROGATE = /[\uD800-\uDBFF]$/;
+
+// Ending on a whole line keeps a cut log readable; without a line break in the second half,
+// the cut stays put but never between the two halves of an emoji.
+export function cutText(text: string, max: number): string {
+  if (text.length <= max) return text;
+
+  const part = text.slice(0, max);
+  const lineEnd = part.lastIndexOf('\n');
+  if (lineEnd >= max / 2) return part.slice(0, lineEnd + 1);
+
+  return ENDS_IN_HIGH_SURROGATE.test(part) ? part.slice(0, -1) : part;
 }

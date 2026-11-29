@@ -5,3 +5,9 @@ export const dropGroupsIn = (root: ParentNode): HTMLElement[] =>
 
 export const dropGroupId = (group: Element): string =>
   group.getAttribute(DROP_GROUP_ATTRIBUTE) ?? '';
+
+export const dropGroupOf = (element: Element): string | null => {
+  const group = element.closest(`[${DROP_GROUP_ATTRIBUTE}]`);
+
+  return group ? dropGroupId(group) : null;
+};

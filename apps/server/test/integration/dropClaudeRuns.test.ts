@@ -15,7 +15,7 @@ import type { Db } from '../../src/db/schema';
 import { createBroadcaster } from '../../src/events/broadcaster';
 import { removeStalePendingAttachments } from '../../src/services/attachments';
 import { createMemoryStorage, type MemoryStorage } from '../../src/storage/memoryStorage';
-import { agent, fileUpload, imageUpload } from '../helpers/fixtures';
+import { agent, fileUpload } from '../helpers/fixtures';
 import { clientFor, DIALECTS, openEmptyDatabase } from '../helpers/server';
 import { portableSchema } from '../helpers/schemaShape';
 
@@ -40,11 +40,26 @@ const CLAUDE_RUN_TABLES = [
   'chat_git_actions',
 ];
 
+type OldFile = Pick<Attachment, 'id' | 'createdAt'>;
+
 interface OldTracker {
   app: ReturnType<typeof createApp>;
   questionId: string;
-  ticketFile: Attachment;
-  chatFile: Attachment;
+  ticketFile: OldFile;
+  chatFile: OldFile;
+}
+
+// This build uploads with attachments.uploaded_by_token_id, which 0040 adds after the drop, so a
+// file goes in as the release before the drop stored it.
+async function leaveFile(db: Db, storage: MemoryStorage, ticketId: string | null) {
+  const id = randomUUID();
+  const storageKey = `${id}.txt`;
+  await sql`insert into attachments (id, ticket_id, file_name, mime_type, size, storage_key,
+    created_at, position) values (${id}, ${ticketId}, 'notes.txt', 'text/plain', 5,
+    ${storageKey}, ${NOW}, 0)`.execute(db);
+  await storage.write(storageKey, new Blob(['notes']).stream());
+
+  return { id, createdAt: NOW };
 }
 
 async function leaveRunRows(db: Db, projectId: string, ticketId: string): Promise<string> {
@@ -118,12 +133,10 @@ async function leaveQuestion(db: Db, ticketId: string, runId: string): Promise<s
 async function oldTracker(db: Db, storage: MemoryStorage): Promise<OldTracker> {
   expect((await createMigrator(db, BEFORE_DROP).migrateToLatest()).error).toBeUndefined();
   const app = createApp({ db, storage, events: createBroadcaster() });
-  const upload = async (request: ReturnType<typeof fileUpload>) =>
-    (await (await app.request(request.path, request.init)).json()) as Attachment;
   const { project } = await clientFor(app).createProject({ name: 'Mobile', key: 'MOB' });
   const ticket = await clientFor(app).createTicket('MOB', { title: 'Crash' });
-  const ticketFile = await upload(fileUpload({ ticketKey: 'MOB-1' }));
-  const chatFile = await upload(imageUpload());
+  const ticketFile = await leaveFile(db, storage, ticket.id);
+  const chatFile = await leaveFile(db, storage, null);
   const runId = await leaveRunRows(db, project.id, ticket.id);
   await leaveLineComment(db, ticket.id, runId);
   const questionId = await leaveQuestion(db, ticket.id, runId);

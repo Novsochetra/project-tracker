@@ -13,12 +13,18 @@ export interface ServiceContext {
   push: Pusher;
 }
 
-// A request's context: whose request it is decides which projects it can reach (lookups.ts).
+// A request's context: whose request it is decides which projects it can reach (lookups.ts). The
+// API token it came with, null for the person's session, decides whose pending uploads it attaches.
 export interface UserContext extends ServiceContext {
   scope: UserScope;
+  tokenId: string | null;
 }
 
-export const forUser = (ctx: ServiceContext, scope: UserScope): UserContext => ({ ...ctx, scope });
+export const forUser = (
+  ctx: ServiceContext,
+  scope: UserScope,
+  tokenId: string | null,
+): UserContext => ({ ...ctx, scope, tokenId });
 
 export const inTransaction = <T>(ctx: ServiceContext, work: (trx: Db) => Promise<T>): Promise<T> =>
   ctx.db.transaction().execute(work);

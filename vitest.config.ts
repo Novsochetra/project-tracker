@@ -10,6 +10,7 @@ export default defineConfig({
       'apps/web',
       { test: { name: 'eslint-rules', environment: 'node', include: ['eslint/**/*.test.ts'] } },
       { test: { name: 'scripts', environment: 'node', include: ['scripts/**/*.test.ts'] } },
+      { test: { name: 'repo', environment: 'node', include: ['test/**/*.test.ts'] } },
     ],
   },
 });

@@ -71,7 +71,7 @@ describe.each(DIALECTS)(
 
       expect(res.status).toBe(400);
       expect((res.body as ErrorBody).error.message).toBe(
-        'Some files could not be attached. Upload them again.',
+        `A file to attach was not found: upload it again (id ${a1}).`,
       );
     });
   },
