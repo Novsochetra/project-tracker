@@ -16,6 +16,7 @@ const ON_TICKET: AttachmentRow = {
   position: 0,
   createdAt: 1000,
   userId: null,
+  uploadedByTokenId: null,
 };
 
 const ON_COMMENT: AttachmentRow = { ...ON_TICKET, id: 'f2', activityId: 'a1' };

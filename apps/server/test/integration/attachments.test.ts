@@ -364,13 +364,15 @@ describe.each(DIALECTS)('attachments (%s)', (dialect) => {
     ]);
   });
 
-  it('says files when an attachment id cannot be linked', async () => {
+  it('names the file when an attachment id cannot be linked', async () => {
     const res = await api.post<ErrorBody>('/api/projects/MA/tickets', {
       title: 'x',
       attachmentIds: ['missing'],
     });
     expect(res.status).toBe(400);
-    expect(res.body.error.message).toBe('Some files could not be attached. Upload them again.');
+    expect(res.body.error.message).toBe(
+      'A file to attach was not found: upload it again (id missing).',
+    );
   });
 
   it('keeps the file name, or names a file that has none', async () => {

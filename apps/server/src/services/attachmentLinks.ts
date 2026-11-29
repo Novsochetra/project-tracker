@@ -1,20 +1,31 @@
-import type { UserScope } from '../auth/scope';
 import type { Db } from '../db/schema';
 import { invalidInput } from '../errors';
 import {
-  reachableAttachmentIds,
-  linkAttachments,
+  claimPendingUpload,
+  listReachableAttachments,
   listTicketAttachments,
   nextTicketPosition,
+  reachableAttachmentIds,
+  type Uploader,
 } from '../repositories/attachments';
+import type { UserContext } from './context';
+import { linkRefusal, lostClaimMessage } from './linkRefusal';
 
-// The uploader is whose files on no ticket yet may be attached.
+// The uploader is whose pending uploads may be attached.
 export interface LinkTarget {
   ticketId: string;
   activityId: string | null;
-  uploader: UserScope;
+  uploader: Uploader;
 }
 
+export const uploaderOf = (ctx: UserContext): Uploader => ({
+  userId: ctx.scope,
+  tokenId: ctx.tokenId,
+});
+
+// Every id is checked before any file moves, and the caller's transaction rolls back a claim
+// lost to another request, so a refused create attaches nothing. Files upload side by side and
+// arrive in any order, so their place comes from `ids`, the order they were picked in.
 export async function attachUploads(
   db: Db,
   ids: readonly string[],
@@ -22,9 +33,16 @@ export async function attachUploads(
   firstPosition = 0,
 ): Promise<void> {
   const unique = [...new Set(ids)];
-  const linked = await linkAttachments(db, unique, target, firstPosition);
-  if (linked !== unique.length) {
-    throw invalidInput('Some files could not be attached. Upload them again.');
+  const { ticketId, activityId, uploader } = target;
+  const files = await listReachableAttachments(db, unique, uploader.userId);
+  const refusal = linkRefusal(unique, files, uploader.tokenId);
+  if (refusal) throw refusal;
+
+  for (const [index, id] of unique.entries()) {
+    const place = { ticketId, activityId, position: firstPosition + index };
+    if (!(await claimPendingUpload(db, id, place, uploader))) {
+      throw invalidInput(lostClaimMessage(id));
+    }
   }
 }
 
@@ -38,8 +56,8 @@ export interface LaterUploads {
 // after the ticket's other files, as a file uploaded to it later would. It also names the files the
 // first one attached, and one removed from the ticket since is gone, as is a later upload that
 // expired: a file that is gone is left out instead of refusing the rest, and the answer says so.
-// One that can't be attached otherwise (on another ticket or a comment) refuses the repeat, as it
-// would a create.
+// One that can't be attached otherwise (on another ticket or a comment, or another caller's
+// pending upload) refuses the repeat, as it would a create.
 export async function attachLaterUploads(
   db: Db,
   { ticketId, uploader }: Pick<LinkTarget, 'ticketId' | 'uploader'>,
@@ -48,7 +66,7 @@ export async function attachLaterUploads(
   const own = await listTicketAttachments(db, ticketId);
   const attached = new Set(own.filter((row) => row.activityId === null).map((row) => row.id));
   const named = [...new Set(ids)];
-  const existing = await reachableAttachmentIds(db, named, uploader);
+  const existing = await reachableAttachmentIds(db, named, uploader.userId);
   const leftOut = named.filter((id) => !existing.has(id));
   const later = named.filter((id) => existing.has(id) && !attached.has(id));
   if (later.length === 0) return { attached: false, leftOut };

@@ -25,7 +25,7 @@ import {
 } from '../repositories/tickets';
 import { removeFiles } from '../storage/fileStorage';
 import { isEmpty } from '../util';
-import { attachLaterUploads, attachUploads } from './attachmentLinks';
+import { attachLaterUploads, attachUploads, uploaderOf } from './attachmentLinks';
 import { inTransaction, notify, type UserContext } from './context';
 import { assertMayLeave } from './doneTickets';
 import { expectedMatch, type ExpectedValues } from './expectedFields';
@@ -91,7 +91,7 @@ async function insertNewTicket(trx: Db, ctx: UserContext, request: NewTicket): P
   await insertTicket(trx, row);
   const created = { ticketId: row.id, actor, type: 'event' as const, at };
   await insertActivity(trx, activityRow({ ...created, text: 'created the ticket' }));
-  const target = { ticketId: row.id, activityId: null, uploader: ctx.scope };
+  const target = { ticketId: row.id, activityId: null, uploader: uploaderOf(ctx) };
   await attachUploads(trx, input.attachmentIds, target);
   await setTicketLabels(trx, row.id, labelIds, at);
 
@@ -118,7 +118,7 @@ async function repeatCreate(
   repeat: Repeat,
 ): Promise<Outcome<CreatedTicket>> {
   const { project, earlier, attachmentIds } = repeat;
-  const later = { ticketId: earlier.id, uploader: ctx.scope };
+  const later = { ticketId: earlier.id, uploader: uploaderOf(ctx) };
   const { attached, leftOut } = await attachLaterUploads(trx, later, attachmentIds);
   const updatedAt = attached ? ctx.now() : earlier.updatedAt;
   if (attached) await updateTicketRow(trx, earlier.id, { updatedAt });
