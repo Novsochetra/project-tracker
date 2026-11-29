@@ -1,10 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { STATUS } from '../../api/test/fixtures';
 import { mockPhone, skipAnimations } from '../../overlays/testing';
 import { resetListView } from './listViewStore';
 import {
   endOf,
+  heightOfRow,
   mockListLayout,
   nextFrame,
   pointer,
@@ -12,6 +13,7 @@ import {
   rowButton,
   rowOf,
 } from './test/listLayout';
+import { mockAnimations } from './test/fakeAnimations';
 import { renderProject } from './test/renderProject';
 
 vi.mock('../projects/ProjectOptionsButton', () => ({ ProjectOptionsButton: () => null }));
@@ -169,6 +171,8 @@ describe('dragging tickets', () => {
   });
 
   it('drops nothing when the pointer is cancelled', async () => {
+    const motion = mockAnimations();
+    restore.push(motion.restore);
     const moveTicket = vi.fn();
     renderProject({ client: { moveTicket } });
     await screen.findByRole('region', { name: 'To do' });
@@ -182,12 +186,11 @@ describe('dragging tickets', () => {
     expect(endOf(STATUS.done)?.style.paddingTop).toBe('');
     expect(rowOf('t-1')).not.toHaveAttribute('data-drag-source');
     expect(rowOf('t-1')).not.toHaveAttribute('data-drag-away');
-    // Its row unfolds back into To do, then takes its own height again.
-    expect(rowOf('t-1')).toHaveAttribute('data-arriving');
-    expect(rowOf('t-1')?.style.height).toBe('44px');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
-    expect(rowOf('t-1')).not.toHaveAttribute('data-arriving');
-    expect(rowOf('t-1')?.style.height).toBe('');
+    // Its row unfolds back into To do from none, and keeps no height of its own after.
+    expect(heightOfRow('t-1')).toBe(0);
+    await motion.finishAll();
+    expect(heightOfRow('t-1')).toBe(44);
+    expect(rowOf('t-1')?.getAttribute('style') ?? '').toBe('');
   });
 
   it('drags touches only from the handle, starting at once', async () => {

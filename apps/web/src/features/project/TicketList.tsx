@@ -3,8 +3,9 @@ import { useRef } from 'react';
 import { useSheets } from '../../app/sheets/context';
 import { useScreen } from '../../navigation';
 import { groupBatch } from '../ready/doneBatch';
-import { buildGroups, nextStatus } from './buildGroups';
+import { buildGroups, nextStatus, pinDragged } from './buildGroups';
 import { DragGhost } from './dnd/DragGhost';
+import { ListFrame } from './dnd/ListFrame';
 import { useKeyboardMove } from './dnd/useKeyboardMove';
 import { useListDrag } from './dnd/useListDrag';
 import { NoMatches, NoTickets } from './ListEmptyStates';
@@ -25,7 +26,7 @@ export function TicketList({ board }: { board: ProjectBoard }) {
   const sheets = useSheets();
   const containerRef = useRef<HTMLDivElement>(null);
   const moveTicket = useTicketMove(project.key);
-  const { drag, shown, kept, ghostRef, startDrag } = useListDrag({
+  const { drag, shown, kept, pinned, frame, ghostRef, startDrag } = useListDrag({
     groups: containerRef,
     scroller: scrollRef,
     tickets,
@@ -43,11 +44,22 @@ export function TicketList({ board }: { board: ProjectBoard }) {
   const addTicket = (statusId?: string) =>
     sheets.open({ type: 'newTicket', projectKey: project.key, statusId });
   const label = pickedLabel(view, board.labels)?.id;
-  const groups = buildGroups({ ...view, label, statuses, tickets, dragging: shown !== null });
+  const groups = buildGroups({
+    ...view,
+    label,
+    statuses,
+    tickets: pinDragged(tickets, pinned),
+    dragging: shown !== null,
+  });
   const rise = useRisePhase(resolveFilter(statuses, view.filter));
 
   const renderGroups = () => (
-    <div ref={containerRef} className={styles.groups}>
+    <ListFrame
+      frameRef={containerRef}
+      className={styles.groups}
+      watch={frame.watch}
+      onChange={frame.onChange}
+    >
       {groups.map((group, index) => (
         <TicketGroup
           key={group.status.id}
@@ -64,7 +76,7 @@ export function TicketList({ board }: { board: ProjectBoard }) {
           onAdd={addTicket}
         />
       ))}
-    </div>
+    </ListFrame>
   );
   const renderBody = () => {
     if (tickets.length === 0) {

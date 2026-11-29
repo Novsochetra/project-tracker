@@ -27,17 +27,6 @@
   border-top-width: 0;
 }
 
-/* As a drop settles, a row new to its group unfolds, and one a collapsed group now hides folds away
-   under its Show more, so the card changes size without a jump (dnd/listSettle.ts). */
-.row[data-arriving],
-.row[data-leaving] {
-  overflow: hidden;
-  transition:
-    transform var(--duration-base) var(--ease-out),
-    height var(--duration-base) var(--ease-out),
-    opacity var(--duration-base) var(--ease-out);
-}
-
 .row[data-still] {
   transition: none;
 }

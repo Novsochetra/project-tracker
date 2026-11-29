@@ -49,6 +49,23 @@ export function buildGroups({ dragging, ...input }: GroupsInput): TicketGroupDat
   return buildColumns(input).filter((group) => dragging || group.tickets.length > 0);
 }
 
+// While a ticket is dragged, and held at its drop until the move shows, the list draws it where
+// the drag began, whatever a live update says, so the row the drag was pressed on stays the same
+// element: iOS keeps sending a touch to the element it began on, even once it is removed. A
+// ticket that left the board isn't drawn.
+export function pinDragged(
+  tickets: readonly TicketListItem[],
+  pinned: TicketListItem | null,
+): readonly TicketListItem[] {
+  const current = pinned && tickets.find((ticket) => ticket.id === pinned.id);
+  if (!pinned || !current) return tickets;
+  if (current.statusId === pinned.statusId && current.rank === pinned.rank) return tickets;
+
+  return tickets.map((ticket) =>
+    ticket === current ? { ...ticket, statusId: pinned.statusId, rank: pinned.rank } : ticket,
+  );
+}
+
 export interface GroupRow {
   ticket: TicketListItem;
   leaving: boolean;

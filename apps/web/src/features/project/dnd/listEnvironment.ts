@@ -1,21 +1,14 @@
 import type { DropTarget } from '@tracker/shared';
 import type { RefObject } from 'react';
 import { isPhoneNow, prefersReducedMotionNow } from '../../../lib/media';
-import { moveRow } from '../../projects/reorder/reorderRows';
 import { autoScrollStep, scrollAlong } from './autoScroll';
 import { dropTargetAt, sameTarget } from './dropTarget';
+import { glideList } from './listGlide';
+import { readAtRest } from './listMotion';
 import { holdSource, measureList, showPlacement, stillList } from './listRows';
 import type { MeasuredList } from './listRows';
-import {
-  glideOffsets,
-  groupsAt,
-  listPlacement,
-  NO_PLACEMENT,
-  placedGroups,
-  placedInGroups,
-  shownShift,
-  type Placement,
-} from './listShift';
+import { groupsAt, listPlacement, NO_PLACEMENT, placedGroups, type Placement } from './listShift';
+import type { ListSnapshot } from './listSnapshot';
 import type { TicketDragEnvironment } from './useTicketDrag';
 
 export interface ListElements {
@@ -27,33 +20,10 @@ export interface ListDragSession {
   env: TicketDragEnvironment;
   // After the drag's first render, which shows the empty groups' drop zones.
   measure: () => void;
-  // After a render that changed the list under the drag, such as a live update.
-  remeasure: () => void;
-}
-
-// Rows that moved within their group as the list changed glide from where they showed, and the
-// rest of the new look shows at once.
-function glideRows(measured: MeasuredList, placement: Placement, offsets: Map<string, number>) {
-  const shiftOf = (id: string) => placement.shifts.get(id) ?? 0;
-  for (const [id, offset] of offsets) moveRow(measured.rows.get(id), shiftOf(id) + offset);
-
-  return () => {
-    for (const id of offsets.keys()) moveRow(measured.rows.get(id), shiftOf(id));
-  };
-}
-
-// Where the rows showed within their groups: from the measurements taken before the list changed,
-// as the new rows are already drawn, and for a slide still running, where it has got to.
-function shownBefore(measured: MeasuredList, ticketId: string, placement: Placement) {
-  const before = placedInGroups(measured.groups, ticketId, placement, measured.step);
-  for (const [id, shown] of before) {
-    const row = measured.rows.get(id);
-    const given = placement.shifts.get(id) ?? 0;
-    const lag = row?.isConnected ? shownShift(getComputedStyle(row).transform, given) - given : 0;
-    before.set(id, { ...shown, top: shown.top + lag });
-  }
-
-  return before;
+  // After a render that changed the list under the drag or the held drop, such as a live update.
+  // `before` is where the list showed things just ahead of it; `retarget` reads the target under
+  // the pointer again (while dragging), else the drop's target stays.
+  remeasure: (before: ListSnapshot, retarget: boolean) => void;
 }
 
 // Rows are measured when the drag starts, and again only when the list changes under it. Each
@@ -112,36 +82,33 @@ export function listDrag(
     const container = groups.current;
     if (measured || !container) return;
 
-    measured = measureList(container, ticketId);
+    measured = readAtRest(container, () => measureList(container, ticketId));
     holdSource(measured, ticketId);
   };
 
-  // The list is measured again without the drag's look, which comes back for the last target so
-  // the groups lie as they showed, and then for the target under the pointer: the gap stays under
-  // the ticket and the drop names the new rows.
-  const remeasure = (): void => {
+  // The list is measured again without the drag's look (and at the end of its glides), which comes
+  // back for the last target so the groups lie as they showed, and then for the target under the
+  // pointer: the gap stays under the ticket, as iOS keeps a lifted row's place under the finger,
+  // and the drop names the new rows. Then everything glides from where it showed.
+  const remeasure = (before: ListSnapshot, retarget: boolean): void => {
     const container = groups.current;
     if (!measured || !container) return;
 
-    const before = shownBefore(measured, ticketId, placement);
+    const step = measured.step;
     const animate = stillList(container);
-    measured = measureList(container, ticketId, measured.step);
+    measured = readAtRest(container, () => measureList(container, ticketId, step));
     holdSource(measured, ticketId);
 
     placement = listPlacement(measured.shiftGroups, ticketId, shownTarget, measured.step);
-    asked = NOT_ASKED;
-    if (pointerY !== null) shownTarget = targetAt(pointerY);
-    placement = listPlacement(measured.shiftGroups, ticketId, shownTarget, measured.step);
-    showPlacement(measured, ticketId, placement);
+    if (retarget && pointerY !== null) {
+      asked = NOT_ASKED;
+      shownTarget = targetAt(pointerY);
+      placement = listPlacement(measured.shiftGroups, ticketId, shownTarget, measured.step);
+    }
 
-    const after = placedInGroups(measured.groups, ticketId, placement, measured.step);
-    const glide = glideRows(
-      measured,
-      placement,
-      prefersReducedMotionNow() ? new Map<string, number>() : glideOffsets(before, after),
-    );
+    showPlacement(measured, ticketId, placement);
+    if (!prefersReducedMotionNow()) glideList(container, before, ticketId);
     animate();
-    glide();
   };
 
   return { env, measure, remeasure };

@@ -1,4 +1,9 @@
-import { moveRow, STILL_ATTRIBUTE, type RowElements } from '../../projects/reorder/reorderRows';
+import {
+  applyStyles,
+  moveRow,
+  STILL_ATTRIBUTE,
+  type RowElements,
+} from '../../projects/reorder/reorderRows';
 import { DROP_GROUP_ATTRIBUTE, dropGroupId, dropGroupsIn } from './dropGroup';
 import { dropRowId, dropRowsIn } from './dropRow';
 import type { GroupBox } from './dropTarget';
@@ -9,6 +14,8 @@ export const GROUP_END_ATTRIBUTE = 'data-group-end';
 // where it lands. While the ticket is over another group the row folds away (TicketRow.module.css).
 export const DRAG_SOURCE_ATTRIBUTE = 'data-drag-source';
 export const DRAG_AWAY_ATTRIBUTE = 'data-drag-away';
+// A row a collapsed group hides as a drop settles, folding away under its Show more (TicketRow).
+export const LEAVING_ATTRIBUTE = 'data-leaving';
 
 export interface MeasuredList {
   // Relative to the list's top, so a scroll only moves them all.
@@ -122,12 +129,6 @@ export function releaseList(container: HTMLElement | null): () => void {
     for (const part of parts) part.removeAttribute(STILL_ATTRIBUTE);
   };
 }
-
-// Reading layout makes the browser apply the styles written so far, so the next change of them
-// animates from there.
-export const applyStyles = (container: HTMLElement | null): void => {
-  container?.getBoundingClientRect();
-};
 
 // The drag's whole look comes off at once, the rows' offsets too, for the list to be measured
 // again. Returns what lets it animate again, once its new look has been written.

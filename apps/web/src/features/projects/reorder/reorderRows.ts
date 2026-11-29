@@ -28,8 +28,8 @@ export const shownTops = (rows: RowElements, topOf: TopOf = screenTop): Map<stri
 
 // Reading layout makes the browser apply the styles written so far, so a later change of the same
 // property starts a transition from them instead of replacing them unseen.
-const applyStyles = (rows: RowElements): void => {
-  rows.values().next().value?.getBoundingClientRect();
+export const applyStyles = (element: Element | null | undefined): void => {
+  element?.getBoundingClientRect();
 };
 
 // Each row starts where it was shown and glides into its new place: the rows lose their offsets,
@@ -46,7 +46,7 @@ export function settleRows(
     moveRow(row, 0);
   }
 
-  applyStyles(rows);
+  applyStyles(rows.values().next().value);
   const moved = glide
     ? [...rows].flatMap(([id, row]) => {
         const top = shown.get(id);
@@ -56,7 +56,7 @@ export function settleRows(
       })
     : [];
   for (const { row, offset } of moved) moveRow(row, offset);
-  applyStyles(rows);
+  applyStyles(rows.values().next().value);
   for (const row of rows.values()) row.removeAttribute(STILL_ATTRIBUTE);
   for (const { row } of moved) moveRow(row, 0);
 }
