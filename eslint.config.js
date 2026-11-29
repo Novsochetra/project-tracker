@@ -28,6 +28,9 @@ export default tseslint.config(
       'init-design/**',
       'playwright-report/**',
       'test-results/**',
+      // Claude Code's own folder: a helper worktree in .claude/worktrees is a whole older copy of
+      // the repo, which git leaves out but ESLint would lint.
+      '.claude/**',
     ],
   },
   js.configs.recommended,

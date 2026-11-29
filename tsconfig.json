@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "allowJs": true },
-  "include": ["*.ts", "scripts", "eslint", ".railway/*.ts"]
+  "include": ["*.ts", "scripts", "eslint", "test", ".railway/*.ts"]
 }

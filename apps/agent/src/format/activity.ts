@@ -1,17 +1,17 @@
 import { replacedDescription, VERDICT_LABELS, type Activity, type Review } from '@tracker/shared';
 import { formatAttachments, NO_FILE_CONTENT, type FileView } from './attachments';
-import { authorName, fenced, formatTime, SEP } from './text';
+import { formatOldDescription, oldDescriptions, type OldDescription } from './oldDescriptions';
+import { authorName, formatTime, SEP } from './text';
 
 export const formatVerdict = (review: Review): string =>
   `${VERDICT_LABELS[review.verdict]}${SEP}★ ${review.rating}/5`;
 
-// An agent's edit keeps the description it replaced, which the person may ask to get back whole.
-function formatEvent(item: Activity): string {
-  const replaced = replacedDescription(item.text);
-  const sentence = replaced?.sentence ?? item.text;
+// An agent's edit keeps the description it replaced, which the person may ask to get back.
+function formatEvent(item: Activity, old: OldDescription | undefined): string {
+  const sentence = replacedDescription(item.text)?.sentence ?? item.text;
   const line = `- ${authorName(item.actor)} ${sentence}${SEP}${formatTime(item.createdAt)}`;
 
-  return replaced ? `${line}\nThe old description:\n${fenced(replaced.oldText)}` : line;
+  return old ? `${line}\n${formatOldDescription(old)}` : line;
 }
 
 function formatCard(label: string, item: Activity, view: FileView): string {
@@ -28,10 +28,14 @@ function formatCard(label: string, item: Activity, view: FileView): string {
   return lines.join('\n');
 }
 
-function formatItem(item: Activity, view: FileView): string {
+function formatItem(
+  item: Activity,
+  view: FileView,
+  olds: ReadonlyMap<Activity, OldDescription>,
+): string {
   switch (item.type) {
     case 'event':
-      return formatEvent(item);
+      return formatEvent(item, olds.get(item));
     case 'comment':
       return formatCard('Comment', item, view);
     case 'report':
@@ -47,14 +51,15 @@ export function formatActivity(
 ): string {
   if (activity.length === 0) return '(No activity yet.)';
   const sorted = [...activity].sort((left, right) => left.createdAt - right.createdAt);
+  const olds = oldDescriptions(sorted);
 
   return sorted
     .map((item, index) => {
       const previous = sorted[index - 1];
-      if (!previous) return formatItem(item, view);
+      if (!previous) return formatItem(item, view, olds);
       const gap = item.type === 'event' && previous.type === 'event' ? '\n' : '\n\n';
 
-      return gap + formatItem(item, view);
+      return gap + formatItem(item, view, olds);
     })
     .join('');
 }
