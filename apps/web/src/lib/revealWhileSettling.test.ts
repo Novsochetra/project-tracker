@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REDUCED_MOTION_QUERY } from './media';
-import { isWhollyIn, revealWhileSettling } from './revealWhileSettling';
+import { hiddenPart, isWhollyIn, revealWhileSettling } from './revealWhileSettling';
 
 const resized = new Set<() => void>();
 
@@ -60,6 +60,21 @@ describe('isWhollyIn', () => {
     expect(isWhollyIn({ top: 600, bottom: 740 }, { top: 100, bottom: 700 })).toBe(false);
   });
 });
+
+describe('hiddenPart', () => {
+  it('adds what lies past either edge', () => {
+    expect(hiddenPart({ top: 200, bottom: 400 }, { top: 100, bottom: 700 })).toBe(0);
+    expect(hiddenPart({ top: 620, bottom: 810 }, { top: 100, bottom: 700 })).toBe(110);
+    expect(hiddenPart({ top: 40, bottom: 900 }, { top: 100, bottom: 700 })).toBe(260);
+  });
+});
+
+const scrollFrames = (frames: number) => {
+  for (let frame = 0; frame < frames; frame += 1) {
+    scroller.dispatchEvent(new Event('scroll'));
+    vi.advanceTimersByTime(16);
+  }
+};
 
 describe('revealWhileSettling', () => {
   it('scrolls the element in, and leaves it once it stays in sight', () => {
@@ -151,6 +166,53 @@ describe('revealWhileSettling', () => {
     reveal.stop();
     reveal.settle();
     place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  // VoiceOver moving through the sheet scrolls it with no touch, wheel or key (the PT-293 review).
+  it('stops once something else scrolls it further out of sight', () => {
+    revealWhileSettling(card, true);
+    vi.advanceTimersByTime(1000);
+    place(card, 900, 1090);
+    scrollFrames(1);
+    vi.advanceTimersByTime(150);
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps following through its own smooth scroll', () => {
+    revealWhileSettling(card, true);
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    place(card, 900, 1090);
+    scrollFrames(3);
+    place(card, 500, 690);
+    scrollFrames(3);
+    vi.advanceTimersByTime(150);
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(3);
+  });
+
+  it('leaves a scroll that keeps it in sight alone, and keeps following', () => {
+    revealWhileSettling(card, true);
+    vi.advanceTimersByTime(1000);
+    place(card, 400, 590);
+    scrollFrames(1);
+    vi.advanceTimersByTime(150);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    place(card, 620, 810);
+    settleAfterResize();
+    expect(scrolled).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up on a box taller than the view', () => {
+    revealWhileSettling(card, true);
+    place(card, 50, 800);
+    settleAfterResize();
     settleAfterResize();
     expect(scrolled).toHaveBeenCalledTimes(1);
   });

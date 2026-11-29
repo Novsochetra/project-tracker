@@ -8,6 +8,7 @@ import { revealWhileSettling, type Reveal } from './revealWhileSettling';
 export function useRevealOnShow(ref: RefObject<HTMLElement | null>, settling: boolean): void {
   const revealRef = useRef<Reveal | null>(null);
   const settlingAtShow = useRef(settling);
+
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
@@ -18,6 +19,7 @@ export function useRevealOnShow(ref: RefObject<HTMLElement | null>, settling: bo
 
     return reveal.stop;
   }, [ref]);
+
   useEffect(() => {
     if (!settling) revealRef.current?.settle();
   }, [settling]);

@@ -55,19 +55,57 @@ export function revealWhileSettling(element: HTMLElement, waiting = false): Reve
   return follow(element, scroller, waiting ? WAIT_LIMIT_MS : FOLLOW_MS);
 }
 
+// How much of the box lies outside the view.
+export const hiddenPart = (box: Edges, view: Edges): number =>
+  Math.max(0, view.top - box.top) + Math.max(0, box.bottom - view.bottom);
+
+// Scrolls come to rest REST_MS after the last one. Until then a scroll is the follow's own, or
+// follows from a size change; once at rest, a scroll that hides more of it is someone else's,
+// such as VoiceOver moving through the sheet or a scrollbar drag, and ends the follow.
 function follow(element: HTMLElement, scroller: HTMLElement, limit: number): Reveal {
   let rest: number | undefined;
+  let moving = true;
   let stopped = false;
-  const check = () => {
-    if (!isWhollyIn(element.getBoundingClientRect(), viewOf(scroller))) scrollIn(element);
-  };
-
+  let hidden = 0;
+  let triedAt: number | null = null;
+  const hiddenNow = () => hiddenPart(element.getBoundingClientRect(), viewOf(scroller));
   const later = () => {
     window.clearTimeout(rest);
     rest = window.setTimeout(check, REST_MS);
   };
 
-  const observer = new ResizeObserver(later);
+  // A box taller than the view can't come wholly in, and a scroll that brought none of it nearer
+  // can do no better: scrolling it again would only fight the person.
+  const check = () => {
+    rest = undefined;
+    moving = false;
+    const box = element.getBoundingClientRect();
+    const view = viewOf(scroller);
+    const before = triedAt;
+    hidden = hiddenPart(box, view);
+    triedAt = null;
+    if (hidden <= ROUNDING || (before !== null && hidden >= before - ROUNDING)) return;
+    if (box.bottom - box.top > view.bottom - view.top) {
+      end();
+      return;
+    }
+
+    moving = true;
+    triedAt = hidden;
+    scrollIn(element);
+    later();
+  };
+
+  const onScroll = () => {
+    if (moving || rest !== undefined) later();
+    else if (hiddenNow() > hidden + ROUNDING) end();
+  };
+
+  const observer = new ResizeObserver(() => {
+    moving = true;
+    triedAt = null;
+    later();
+  });
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {
     observer.observe(node);
     if (node === scroller) break;
@@ -78,15 +116,16 @@ function follow(element: HTMLElement, scroller: HTMLElement, limit: number): Rev
     window.clearTimeout(rest);
     window.clearTimeout(deadline);
     observer.disconnect();
-    scroller.removeEventListener('scroll', later);
+    scroller.removeEventListener('scroll', onScroll);
     TAKE_OVER.forEach((type) => scroller.removeEventListener(type, end, true));
   };
 
   let deadline = window.setTimeout(end, limit);
-  scroller.addEventListener('scroll', later, { passive: true });
+  scroller.addEventListener('scroll', onScroll, { passive: true });
   TAKE_OVER.forEach((type) =>
     scroller.addEventListener(type, end, { capture: true, passive: true }),
   );
+  later();
 
   return {
     settle: () => {
