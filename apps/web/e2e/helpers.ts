@@ -129,6 +129,9 @@ export async function showView(page: Page, view: 'List' | 'Board'): Promise<void
   await sheet.getByRole('button', { name: `View as ${view.toLowerCase()}` }).click();
   await expect(sheet).toBeHidden();
   await expect(page.locator('[data-board]')).toHaveCount(view === 'Board' ? 1 : 0);
+  // A sheet closed by a tap holds the page's presses for CLICK_SHIELD_MS (useCloseHold), so a
+  // double tap's second tap can't land on what it uncovered; a person's next tap comes later.
+  await page.waitForTimeout(500);
 }
 
 // What moves in script, which settled() can't see, has come to rest when two reads 100 ms apart

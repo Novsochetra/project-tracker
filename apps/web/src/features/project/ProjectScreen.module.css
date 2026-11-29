@@ -1,7 +1,11 @@
 .page {
   display: flex;
   flex-direction: column;
-  padding-bottom: 96px;
+  /* The end of the list scrolls clear of the floating search and New ticket, and of the home
+     indicator under them: 96px on an upright phone. */
+  padding-bottom: calc(
+    var(--floating-button) + 2 * var(--floating-inset) + 8px + var(--safe-bottom)
+  );
 }
 
 /* The board fills the screen below the filters and its columns scroll on their own. */

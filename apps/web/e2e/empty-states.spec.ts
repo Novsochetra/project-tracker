@@ -33,9 +33,11 @@ async function emptyContent(page: Page, title: string): Promise<Box> {
 }
 
 async function freeBottom(page: Page, path: string): Promise<number> {
-  // A floating New ticket (PT-264) sits in a corner, not across the bottom, so the page reaches
-  // the screen's bottom edge beside it.
-  const bar = layer(page, path).locator('[data-bottom-bar]:not([data-floating])');
+  // A floating New ticket alone (PT-264) sits in a corner, not across the bottom, so the page
+  // reaches the screen's bottom edge beside it; with the search beside it (PT-296) it spans it.
+  const bar = layer(page, path).locator(
+    '[data-bottom-bar]:not([data-floating]), [data-bottom-bar]:has([type="search"])',
+  );
   if ((await usesPhoneLayout(page)) && (await bar.count()) > 0) return (await boxOf(bar)).top;
 
   return (await boxOf(layer(page, path))).bottom;

@@ -26,8 +26,8 @@
 /* A screen whose one action is a floating button: no bar, just the button over the bottom right
    corner, clear of the home indicator and a phone's camera side. */
 .bar.floating {
-  right: calc(var(--space-4) + var(--safe-right));
-  bottom: calc(var(--space-4) + var(--safe-bottom));
+  right: calc(var(--floating-inset) + var(--safe-right));
+  bottom: calc(var(--floating-inset) + var(--safe-bottom));
   left: auto;
   padding: 0;
   border-top: 0;
@@ -38,13 +38,13 @@
 }
 
 .bar.floating[data-hidden] {
-  translate: 0 calc(100% + var(--space-4) + var(--safe-bottom));
+  translate: 0 calc(100% + var(--floating-inset) + var(--safe-bottom));
 }
 
 /* A floating bar with a field: the field spans the screen up to the button, as Mail's and Notes'
    search does. */
 .bar.floating.wide {
-  left: calc(var(--space-4) + var(--safe-left));
+  left: calc(var(--floating-inset) + var(--safe-left));
   align-items: center;
 }
 

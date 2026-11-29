@@ -4,7 +4,6 @@ import { useEditedField } from './useEditingText';
 
 export interface BarPlacement {
   id: string;
-  editing: boolean;
   hidden: boolean;
   style: CSSProperties | undefined;
 }
@@ -23,5 +22,5 @@ export function useBarPlacement(): BarPlacement {
   const own = editing && barOf(field) === id;
   const style = own ? ({ '--bar-keyboard': `${inset}px` } as CSSProperties) : undefined;
 
-  return { id, editing, hidden: editing && !own, style };
+  return { id, hidden: editing && !own, style };
 }

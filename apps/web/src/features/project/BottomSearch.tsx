@@ -4,9 +4,10 @@ import styles from './BottomSearch.module.css';
 import { setListQuery, useListView } from './listViewStore';
 
 // The keyboard's Search key has nothing to send: the list filters as you type, so it puts the
-// keyboard away and shows the tickets it covered.
+// keyboard away and shows the tickets it covered. An Enter that picks a Japanese or Chinese word
+// is not it.
 const closeKeyboard = (event: KeyboardEvent<HTMLInputElement>) => {
-  if (event.key === 'Enter') event.currentTarget.blur();
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
 };
 
 export function BottomSearch({ projectKey }: { projectKey: string }) {

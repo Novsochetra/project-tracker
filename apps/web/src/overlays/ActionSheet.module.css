@@ -82,6 +82,18 @@
   transition: background-color var(--duration-fast) var(--ease-out);
 }
 
+.row {
+  position: relative;
+}
+
+/* Beside the centred label, at the row's end, so the label stays where its neighbours' are. */
+.check {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  translate: 0 -50%;
+}
+
 .row:active,
 .cancel:active {
   background: var(--fill-2);

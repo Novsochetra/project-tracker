@@ -114,7 +114,8 @@ test.describe('action sheets on a short phone screen', () => {
     const sheet = await openProjectSheet(page);
 
     await expectTopInSight(sheet, sheet.getByText('Mobile app', { exact: true }));
-    await expect(sheet.getByRole('button', { name: 'Edit project' })).toBeInViewport({ ratio: 1 });
+    // The first row shows whole; since PT-296 it is View as list.
+    await expect(sheet.getByRole('button', { name: 'View as list' })).toBeInViewport({ ratio: 1 });
     const remove = sheet.getByRole('button', { name: 'Delete project' });
     await expect(remove).not.toBeInViewport({ ratio: 1 });
     expect(await scrollToEnd(sheet)).toBeGreaterThan(0);
@@ -143,7 +144,7 @@ test.describe('action sheets on a short phone screen', () => {
       const sheet = await openProjectSheet(page);
       await expectRowCutMidway(sheet);
       await expectTopInSight(sheet, sheet.getByText('Mobile app', { exact: true }));
-      await expect(sheet.getByRole('button', { name: 'Edit project' })).toBeInViewport({
+      await expect(sheet.getByRole('button', { name: 'View as list' })).toBeInViewport({
         ratio: 1,
       });
     });

@@ -187,6 +187,7 @@
   --nav-height: 52px;
   --bar-button: 48px;
   --floating-button: 56px;
+  --floating-inset: var(--space-4);
   --dropdown-item: 36px;
   --dropdown-width: 220px;
   --label-menu-width: 264px;
@@ -329,12 +330,14 @@
   }
 }
 
-/* A phone held sideways has about 300px of height under Safari's bars: the bottom bar's buttons
-   keep only the 44px every tap target gets. */
+/* A phone held sideways has about 300px of height under Safari's bars: the bottom bar's buttons,
+   and the floating New ticket and search, keep only the 44px every tap target gets. */
 @media (pointer: coarse) and (device-width < 600px) and (width >= 600px),
   (pointer: coarse) and (device-height < 600px) and (width >= 600px) {
   :root {
     --bar-button: var(--touch-target);
+    --floating-button: var(--touch-target);
+    --floating-inset: var(--space-2);
     --sticky-top: calc(var(--touch-target) + var(--safe-top));
     --nav-bar-height: calc(var(--touch-target) + var(--safe-top) + 1px);
   }

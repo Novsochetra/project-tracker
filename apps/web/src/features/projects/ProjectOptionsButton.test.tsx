@@ -114,6 +114,7 @@ describe('Project options in the phone nav bar', () => {
       .getAllByRole('button')
       .map((action) => action.textContent);
     expect(actions).toEqual([
+      'View as list',
       'View as board',
       'Edit project',
       'Manage statuses',
@@ -124,12 +125,19 @@ describe('Project options in the phone nav bar', () => {
     ]);
   });
 
-  it('switches between list and board, then offers the other one', async () => {
+  it('checks the view in use and switches to the other one', async () => {
     restore.push(() => setViewMode('MOB', 'list'));
     const user = userEvent.setup();
     renderOptions('navbar');
     await user.click(screen.getByRole('button', { name: 'Project options' }));
     await readActionSheet();
+    expect(screen.getByRole('button', { name: 'View as list' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'View as board' })).not.toHaveAttribute(
+      'aria-current',
+    );
     await user.click(screen.getByRole('button', { name: 'View as board' }));
     expect(getViewMode('MOB')).toBe('board');
     await waitFor(() =>
@@ -138,8 +146,12 @@ describe('Project options in the phone nav bar', () => {
 
     await user.click(screen.getByRole('button', { name: 'Project options' }));
     await readActionSheet();
-    await user.click(screen.getByRole('button', { name: 'View as list' }));
-    expect(getViewMode('MOB')).toBe('list');
+    expect(screen.getByRole('button', { name: 'View as board' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'View as board' }));
+    expect(getViewMode('MOB')).toBe('board');
   });
 
   it('closes the action sheet before opening the edit sheet', async () => {

@@ -12,7 +12,7 @@ import { useProjectOptions, type ProjectOptions } from './useProjectOptions';
 interface SheetActions {
   close: () => void;
   confirm: () => void;
-  view: ActionSheetAction;
+  views: ActionSheetAction[];
 }
 
 // The action sheet hands focus back to its trigger after it closes; opening the next sheet in a
@@ -24,9 +24,9 @@ const afterClose =
     window.setTimeout(action, 0);
   };
 
-function menuActions(options: ProjectOptions, { close, confirm, view }: SheetActions) {
+function menuActions(options: ProjectOptions, { close, confirm, views }: SheetActions) {
   const actions: ActionSheetAction[] = [
-    view,
+    ...views,
     { label: 'Edit project', onSelect: afterClose(close, options.edit) },
     { label: 'Manage statuses', onSelect: afterClose(close, options.manageStatuses) },
     { label: 'Manage labels', onSelect: afterClose(close, options.manageLabels) },
@@ -37,19 +37,27 @@ function menuActions(options: ProjectOptions, { close, confirm, view }: SheetAct
   return actions;
 }
 
-// A phone's List/Board choice, as Notes offers "View as Gallery" in its menu (PT-296). The choice
-// sounds, not the sheet closing.
-function useViewAction(projectKey: string, close: () => void): ActionSheetAction {
-  const other: ViewMode = useViewMode(projectKey) === 'list' ? 'board' : 'list';
+const VIEWS: Array<{ mode: ViewMode; label: string }> = [
+  { mode: 'list', label: 'View as list' },
+  { mode: 'board', label: 'View as board' },
+];
 
-  return {
-    label: other === 'list' ? 'View as list' : 'View as board',
+// A phone's List/Board choice (PT-296), the one in use checked. A new choice sounds, not the sheet
+// closing.
+function useViewActions(projectKey: string, close: () => void): ActionSheetAction[] {
+  const current = useViewMode(projectKey);
+
+  return VIEWS.map(({ mode, label }) => ({
+    label,
+    checked: mode === current,
     onSelect: () => {
       close();
+      if (mode === current) return;
+
       playSound('tick');
-      setViewMode(projectKey, other);
+      setViewMode(projectKey, mode);
     },
-  };
+  }));
 }
 
 export function ProjectOptionsSheet({ projectKey }: { projectKey: string }) {
@@ -57,7 +65,7 @@ export function ProjectOptionsSheet({ projectKey }: { projectKey: string }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const close = () => setOpen(false);
-  const view = useViewAction(projectKey, close);
+  const views = useViewActions(projectKey, close);
   const show = () => {
     setConfirming(false);
     options.resetDelete();
@@ -91,7 +99,7 @@ export function ProjectOptionsSheet({ projectKey }: { projectKey: string }) {
         actions={
           confirming
             ? [deleteAction]
-            : menuActions(options, { close, confirm: () => setConfirming(true), view })
+            : menuActions(options, { close, confirm: () => setConfirming(true), views })
         }
       />
     </>

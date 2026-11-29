@@ -27,9 +27,11 @@ export function BottomBar({ children, floating = false, wide = false }: BottomBa
   const screen = useOptionalScreen();
   const isTop = screen?.isTop ?? true;
   const placement = useBarPlacement();
-  const { editing, hidden } = placement;
+  const { hidden } = placement;
   const barRef = useRef<HTMLDivElement>(null);
-  useRegisterBottomBar(isPhone && isTop && !editing);
+  // A bar that stays for its own field still holds toasts above it, as on Android, where the window
+  // shortens and the bar sits on the keyboard.
+  useRegisterBottomBar(isPhone && isTop && !hidden);
   useKeepFieldInSight(barRef, screen?.scrollRef, hidden);
   useKeepSentFormInSight(barRef, screen?.scrollRef, isPhone && isTop);
   if (!isPhone) return null;
