@@ -62,6 +62,45 @@ export async function swipeLeft(row: Locator, distance = 120): Promise<void> {
   await row.dispatchEvent('pointerup', at(start - distance));
 }
 
+// Every tap target is at least 44px each way (--touch-target, docs/ui-guidelines.md). A box read
+// while a transform moves it by a fraction of a pixel, as a screen's fade-up does, comes back
+// through float math: a 44px status tab read 43.99999237 (PT-265). Layout sizes come in 1/64px
+// steps in WebKit and Chromium, so a box really short of 44 reads 43.984 or less, which this
+// allowance still catches.
+const TOUCH_TARGET = 44;
+const FLOAT_READ_ERROR = 0.01;
+
+export function expectTallEnoughToTap(size: { height: number }, label?: string): void {
+  expect(size.height, label).toBeGreaterThanOrEqual(TOUCH_TARGET - FLOAT_READ_ERROR);
+}
+
+export function expectBigEnoughToTap(size: { width: number; height: number }, label?: string) {
+  expect(size.width, label).toBeGreaterThanOrEqual(TOUCH_TARGET - FLOAT_READ_ERROR);
+  expectTallEnoughToTap(size, label);
+}
+
+// The row's spring moves it from script, which `settled` doesn't see, so its place is compared
+// across two frames.
+const standsStill = (row: Locator): Promise<boolean> =>
+  row.evaluate(
+    (element) =>
+      new Promise<boolean>((resolve) => {
+        const left = element.getBoundingClientRect().left;
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => resolve(element.getBoundingClientRect().left === left)),
+        );
+      }),
+  );
+
+// A tap where a person's finger lands: on the part of the open row still on screen, once it has
+// opened. A click on the row's button first scrolls it into view, half of it being off the left
+// edge, which a finger never does (PT-288).
+export async function tapOpenRow(page: Page, row: Locator): Promise<void> {
+  await expect.poll(() => standsStill(row)).toBe(true);
+  const box = (await row.locator('xpath=ancestor::*[@data-swipe-row][1]').boundingBox())!;
+  await page.touchscreen.tap(box.x + 16, box.y + box.height / 2);
+}
+
 export async function openNewTicketIn(page: Page, statusName: string): Promise<void> {
   await page.getByRole('button', { name: `New ticket in ${statusName}` }).click();
   await expect(page.getByRole('dialog', { name: 'New ticket' })).toBeVisible();
