@@ -59,20 +59,24 @@ describe('ProjectScreen on phones', () => {
     expect(sheets.open).toHaveBeenCalledWith({ type: 'newTicket', projectKey: 'MOB' });
   });
 
-  it('searches from the bottom bar and has no List/Board switch on the screen', async () => {
+  it('searches from the bottom bar in a layer over the screen and has no List/Board switch', async () => {
     const user = userEvent.setup();
     renderProject();
     await screen.findByRole('region', { name: 'To do' });
     expect(screen.queryByRole('group', { name: 'Show tickets as' })).not.toBeInTheDocument();
-    const search = screen.getByRole('searchbox', { name: 'Search tickets' });
-    expect(search.closest('[data-bottom-bar]')).not.toBeNull();
+    const capsule = screen.getByRole('button', { name: 'Search' });
+    expect(capsule.closest('[data-bottom-bar]')).not.toBeNull();
+    await user.click(capsule);
+    const layer = screen.getByRole('dialog', { name: 'Search tickets' });
+    const search = within(layer).getByRole('searchbox', { name: 'Search tickets' });
+    expect(search).toHaveFocus();
+    expect(search.closest('[data-bottom-bar]')).toBeNull();
     await user.type(search, 'mob-3{Enter}');
     expect(search).not.toHaveFocus();
-    expect(screen.getByRole('button', { name: /^MOB-3\b/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^MOB-1\b/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(search).toHaveValue('');
-    expect(screen.getByRole('button', { name: /^MOB-1\b/ })).toBeInTheDocument();
+    expect(within(layer).getByRole('button', { name: /^MOB-3\b/ })).toBeInTheDocument();
+    expect(within(layer).queryByRole('button', { name: /^MOB-1\b/ })).not.toBeInTheDocument();
+    await user.click(within(layer).getByRole('button', { name: /^MOB-3\b/ }));
+    expect(screen.getByRole('status', { name: 'Location' })).toHaveTextContent('/p/MOB/3');
   });
 
   it('swipes right to move a ticket to the next status', async () => {

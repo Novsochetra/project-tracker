@@ -1,27 +1,28 @@
-import type { KeyboardEvent } from 'react';
-import { SearchField } from '../../components/SearchField';
+import { Search } from 'lucide-react';
+import type { Ref } from 'react';
+import { Icon } from '../../components';
 import styles from './BottomSearch.module.css';
-import { setListQuery, useListView } from './listViewStore';
 
-// The keyboard's Search key has nothing to send: the list filters as you type, so it puts the
-// keyboard away and shows the tickets it covered. An Enter that picks a Japanese or Chinese word
-// is not it.
-const closeKeyboard = (event: KeyboardEvent<HTMLInputElement>) => {
-  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
-};
+// A button drawn as the search capsule: the field itself is in the search layer at the top, where
+// the keyboard never moves it (PT-300).
+interface BottomSearchProps {
+  expanded: boolean;
+  onSearch: () => void;
+  ref: Ref<HTMLButtonElement>;
+}
 
-export function BottomSearch({ projectKey }: { projectKey: string }) {
-  const { query } = useListView(projectKey);
-
+export function BottomSearch({ expanded, onSearch, ref }: BottomSearchProps) {
   return (
-    <SearchField
-      aria-label="Search tickets"
-      placeholder="Search"
+    <button
+      ref={ref}
+      type="button"
       className={styles.search}
-      value={query}
-      onChange={(event) => setListQuery(projectKey, event.currentTarget.value)}
-      onClear={() => setListQuery(projectKey, '')}
-      onKeyDown={closeKeyboard}
-    />
+      aria-haspopup="dialog"
+      aria-expanded={expanded}
+      onClick={onSearch}
+    >
+      <Icon icon={Search} />
+      <span className={styles.placeholder}>Search</span>
+    </button>
   );
 }

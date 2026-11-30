@@ -117,6 +117,9 @@ test('an empty status tab and a search with no match still read under the filter
   await expectNoScroll(page, '/p/MOB');
   await shot(page, info, 'empty-status-tab');
 
+  // A phone searches in a layer of its own and leaves the list as it is (phone-search.spec.ts).
+  if (isPhone(info.project.name)) return;
+
   await filters.getByRole('button', { name: /^All/ }).click();
   await page.getByLabel('Search tickets').fill('zzz');
   const noMatch = page.getByText('No tickets match.');
@@ -138,7 +141,11 @@ for (const size of [
       const project = await openEmptyProject(page);
       expectBetweenBars(project, await freeArea(page, '/p/WEB', filterRow(page)));
       // Nor does the floating New ticket cover it.
-      const fab = await boxOf(layer(page, '/p/WEB').locator('[data-floating] button'));
+      const fab = await boxOf(
+        layer(page, '/p/WEB')
+          .locator('[data-floating]')
+          .getByRole('button', { name: 'New ticket', exact: true }),
+      );
       expect(fab.left >= project.right || fab.top >= project.bottom).toBe(true);
       await shot(page, info, `empty-project-${size.name}`);
     });

@@ -13,7 +13,7 @@ const SEARCH_ROOM = 160;
 // and gives way to it.
 describe('regression: 320px phones keep the bottom search inside the gutters', () => {
   it('fits the search and New ticket between 16px gutters', () => {
-    const search = phoneRule(SEARCH, 'label.search', 320);
+    const search = phoneRule(SEARCH, '.search', 320);
     expect(pixels(search.get('min-width'))).toBe(0);
     const button = pixels(search.get('min-height'));
     const gap = pixels(phoneRule(BAR, '.bar', 320).get('gap'));

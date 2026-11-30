@@ -1,11 +1,11 @@
-import { expect, test } from './fixtures';
+import { expect, isPhone, test } from './fixtures';
 import { group, seedProject, ticketRow } from './helpers';
 
 const many = (count: number, status: string) =>
   Array.from({ length: count }, (_, i) => ({ title: `${status} item ${i + 1}`, status }));
 
 test.describe('ticket list', () => {
-  test('tab counts cover the whole project and search finds keys', async ({ page, api }) => {
+  test('tab counts cover the whole project and search finds keys', async ({ page, api }, info) => {
     await seedProject(api, 'Mobile app', 'MOB', [
       { title: 'Alpha' },
       { title: 'Beta', status: 'In progress' },
@@ -21,6 +21,8 @@ test.describe('ticket list', () => {
       'Reviewed 0 tickets',
       'Done 1 ticket',
     ]);
+    // A phone searches in a layer of its own and leaves the list as it is (phone-search.spec.ts).
+    if (isPhone(info.project.name)) return;
 
     await page.getByLabel('Search tickets').fill('mob-3');
     await expect(ticketRow(page, 'MOB-3')).toBeVisible();
@@ -49,7 +51,7 @@ test.describe('ticket list', () => {
     await expect(group(page, 'Done')).toBeVisible();
   });
 
-  test('long groups collapse to five rows', async ({ page, api }) => {
+  test('long groups collapse to five rows', async ({ page, api }, info) => {
     await seedProject(api, 'Mobile app', 'MOB', [...many(7, 'To do'), ...many(6, 'In progress')]);
     await page.goto('/p/MOB');
     const todo = group(page, 'To do');
@@ -66,6 +68,7 @@ test.describe('ticket list', () => {
     const doing = group(page, 'In progress');
     await expect(doing.getByRole('button', { name: /^MOB-\d+/ })).toHaveCount(6);
     await expect(doing.getByRole('button', { name: /Show \d+ more/ })).toHaveCount(0);
+    if (isPhone(info.project.name)) return;
 
     await page.getByLabel('Search tickets').fill('item');
     await expect(todo.getByRole('button', { name: /^MOB-\d+/ })).toHaveCount(7);

@@ -1,4 +1,7 @@
 :root {
   --stack-edge-shadow: linear-gradient(to left, rgba(20, 20, 26, 0.16), rgba(20, 20, 26, 0));
   --z-stack-overlay: 40;
+  /* A screen's own full-screen layer, such as the phone search: over its bars, under the dim
+     a pushed screen lays over it. */
+  --z-screen-layer: 35;
 }

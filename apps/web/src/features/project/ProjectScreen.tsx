@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { errorMessage, isNotFound, useBoard } from '../../api';
 import { Button, EmptyState } from '../../components';
 import { PullToRefresh } from '../../gestures';
+import { useIsPhone } from '../../lib/media';
 import { useNavigation, useScreen } from '../../navigation';
 import { ProjectLabelsContext } from '../labels/projectLabels';
 import { TicketBoard } from './board/TicketBoard';
@@ -14,6 +15,9 @@ import { ProjectLoadingBar } from './ProjectLoadingBar';
 import styles from './ProjectScreen.module.css';
 import { TicketList } from './TicketList';
 import { useViewMode } from './viewModeStore';
+import { ProjectSearch } from './search/ProjectSearch';
+import { useProjectSearch } from './search/useProjectSearch';
+import { useSearchLayout } from './search/useSearchLayout';
 
 const NO_LABELS: readonly Label[] = [];
 
@@ -26,6 +30,9 @@ function ProjectView({ board, onRefresh }: ProjectViewProps) {
   const { scrollRef } = useScreen();
   const { project } = board;
   const viewMode = useViewMode(project.key);
+  const { search, inputRef, capsuleRef } = useProjectSearch();
+  const isPhone = useIsPhone();
+  useSearchLayout(project.key, isPhone, search);
 
   return (
     <ProjectLabelsContext value={board.labels ?? NO_LABELS}>
@@ -37,7 +44,13 @@ function ProjectView({ board, onRefresh }: ProjectViewProps) {
           {viewMode === 'board' ? <TicketBoard board={board} /> : <TicketList board={board} />}
         </div>
       </PullToRefresh>
-      <ProjectBottomBar projectKey={project.key} />
+      <ProjectBottomBar
+        projectKey={project.key}
+        searchOpen={search.open}
+        onSearch={search.start}
+        searchRef={capsuleRef}
+      />
+      {isPhone && <ProjectSearch board={board} search={search} inputRef={inputRef} />}
     </ProjectLabelsContext>
   );
 }
