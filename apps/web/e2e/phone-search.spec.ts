@@ -27,11 +27,13 @@ test.describe('phone search', () => {
     const results = layer.getByRole('list', { name: 'Tickets' });
     await expect(results.getByRole('button')).toHaveCount(24);
     await expect(layer.getByRole('button', { name: /^MOB-25\b/ })).toHaveCount(0);
+    // Mobile WebKit takes no mouse wheel; the browser's own scroll to the last row shows the
+    // results scroll in their own scroller and reach it.
     const scroller = results.locator('xpath=..');
-    const box = (await scroller.boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, 400);
-    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const last = results.getByRole('button', { name: /^MOB-1\b/ });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath('phone-search.png') });
 
     await results.getByRole('button', { name: /^MOB-3\b/ }).click();
