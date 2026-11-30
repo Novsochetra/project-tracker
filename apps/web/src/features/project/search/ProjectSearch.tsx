@@ -1,17 +1,25 @@
 import type { ProjectBoard, Status, TicketListItem } from '@tracker/shared';
-import { useEffect, useMemo, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react';
 import { StatusGlyph } from '../../../components';
 import { DURATION } from '../../../design/motion';
 import { prefersReducedMotionNow } from '../../../lib/media';
 import { SearchField } from '../../../components/SearchField';
 import { useKeyboardInset } from '../../../gestures/useKeyboardInset';
-import { useNavigation } from '../../../navigation';
-import { lockBodyScroll } from '../../../overlays/scrollLock';
+import { useNavigation, useScreen } from '../../../navigation';
+import { useScrollEdge } from '../../../overlays/useScrollEdge';
 import { usePresence } from '../../../overlays/usePresence';
 import { useSheetSound } from '../../../sound';
 import { searchProjectTickets } from './searchResults';
 import styles from './ProjectSearch.module.css';
 import type { ProjectSearchState } from './useProjectSearch';
+import { useSearchOverlay } from './useSearchOverlay';
 
 interface ResultRowProps {
   ticket: TicketListItem;
@@ -23,17 +31,14 @@ function ResultRow({ ticket, status, onOpen }: ResultRowProps) {
   return (
     <li>
       <button type="button" className={styles.row} onClick={onOpen}>
-        {status && (
-          <StatusGlyph
-            category={status.category}
-            color={status.color}
-            animated={false}
-            className={styles.glyph}
-          />
-        )}
+        <span className={styles.glyph}>
+          {status && (
+            <StatusGlyph category={status.category} color={status.color} animated={false} />
+          )}
+        </span>
         <span className={styles.key}>{ticket.key}</span>{' '}
         <span className={styles.title}>{ticket.title || 'Untitled'}</span>{' '}
-        {status && <span className={styles.status}>{status.name}</span>}
+        <span className={styles.status}>{status?.name}</span>
       </button>
     </li>
   );
@@ -48,19 +53,15 @@ function statusLine(query: string, count: number): string {
 
 // The keyboard's Search key has nothing to send: results show as you type, so it puts the keyboard
 // away and shows the rows it covered. An Enter that picks a Japanese or Chinese word is not it.
-function onFieldKey(event: KeyboardEvent<HTMLInputElement>, cancel: () => void): void {
-  if (event.key === 'Escape') cancel();
-  else if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
-}
-
-function useScrollLock(open: boolean): void {
-  useEffect(() => (open ? lockBodyScroll() : undefined), [open]);
+function onFieldKey(event: KeyboardEvent<HTMLInputElement>): void {
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
 }
 
 // A timer, not animationend, which never comes while the page is hidden or the motion is off.
 function useExit(open: boolean, mounted: boolean, onExited: () => void): void {
   useEffect(() => {
     if (open || !mounted) return;
+
     const timer = setTimeout(onExited, prefersReducedMotionNow() ? 0 : DURATION.sheetOut);
 
     return () => clearTimeout(timer);
@@ -75,6 +76,12 @@ interface ProjectSearchProps {
 
 function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
   const { push } = useNavigation();
+  const { isTop } = useScreen();
+  const layerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  useSearchOverlay(search.open && isTop, search.cancel, layerRef);
+  useScrollEdge(resultsRef, headerRef);
   // The layer ends where the keyboard starts, so every result can be scrolled into sight. Only
   // its bottom edge follows the keyboard, behind it, so the lag of the viewport's events never
   // shows.
@@ -89,13 +96,15 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
 
   return (
     <div
+      ref={layerRef}
       className={styles.layer}
       style={{ '--search-keyboard': `${inset}px` } as CSSProperties}
       role="dialog"
       aria-modal="true"
       aria-label="Search tickets"
+      tabIndex={-1}
     >
-      <div className={styles.header}>
+      <div ref={headerRef} className={styles.header}>
         <SearchField
           ref={inputRef}
           filled
@@ -105,13 +114,13 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
           value={search.query}
           onChange={(event) => search.setQuery(event.currentTarget.value)}
           onClear={() => search.setQuery('')}
-          onKeyDown={(event) => onFieldKey(event, search.cancel)}
+          onKeyDown={onFieldKey}
         />
         <button type="button" className={styles.cancel} onClick={search.cancel}>
           Cancel
         </button>
       </div>
-      <div className={styles.results}>
+      <div ref={resultsRef} className={styles.results}>
         {results.tickets.length > 0 && (
           <>
             <h2 className={styles.sectionLabel}>{results.label}</h2>
@@ -127,8 +136,9 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
             </ul>
           </>
         )}
-        <p role="status" className={styles.empty}>
-          {empty}
+        {/* Always there and never display: none, so a screen reader hears the text arrive. */}
+        <p role="status" className={styles.statusLine}>
+          {empty && <span className={styles.empty}>{empty}</span>}
         </p>
       </div>
     </div>
@@ -140,7 +150,6 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
 export function ProjectSearch({ board, search, inputRef }: ProjectSearchProps) {
   const { mounted, onExited } = usePresence(search.open);
   useSheetSound(search.open);
-  useScrollLock(search.open);
   useExit(search.open, mounted, onExited);
   if (!mounted) return null;
 

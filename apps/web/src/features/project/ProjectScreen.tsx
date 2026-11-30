@@ -29,7 +29,7 @@ function ProjectView({ board, onRefresh }: ProjectViewProps) {
   const { scrollRef } = useScreen();
   const { project } = board;
   const viewMode = useViewMode(project.key);
-  const { search, inputRef } = useProjectSearch();
+  const { search, inputRef, capsuleRef } = useProjectSearch();
   const isPhone = useIsPhone();
 
   return (
@@ -42,7 +42,7 @@ function ProjectView({ board, onRefresh }: ProjectViewProps) {
           {viewMode === 'board' ? <TicketBoard board={board} /> : <TicketList board={board} />}
         </div>
       </PullToRefresh>
-      <ProjectBottomBar projectKey={project.key} onSearch={search.start} />
+      <ProjectBottomBar projectKey={project.key} onSearch={search.start} searchRef={capsuleRef} />
       {isPhone && <ProjectSearch board={board} search={search} inputRef={inputRef} />}
     </ProjectLabelsContext>
   );

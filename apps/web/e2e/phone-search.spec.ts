@@ -27,13 +27,11 @@ test.describe('phone search', () => {
     const results = layer.getByRole('list', { name: 'Tickets' });
     await expect(results.getByRole('button')).toHaveCount(24);
     await expect(layer.getByRole('button', { name: /^MOB-25\b/ })).toHaveCount(0);
-    const scrolled = await results.evaluate((list) => {
-      const scroller = list.parentElement!;
-      scroller.scrollTop = 400;
-
-      return scroller.scrollTop;
-    });
-    expect(scrolled).toBeGreaterThan(0);
+    const scroller = results.locator('xpath=..');
+    const box = (await scroller.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath('phone-search.png') });
 
     await results.getByRole('button', { name: /^MOB-3\b/ }).click();
@@ -43,6 +41,9 @@ test.describe('phone search', () => {
 
     await layer.getByRole('button', { name: 'Cancel' }).click();
     await expect(layer).toBeHidden();
-    await expect(ticketRow(page, 'MOB-25')).toBeAttached();
+    const capsule = page.getByRole('button', { name: 'Search', exact: true });
+    await expect(capsule).toBeVisible();
+    await expect(capsule).toBeFocused();
+    await expect(ticketRow(page, 'MOB-25')).toBeVisible();
   });
 });

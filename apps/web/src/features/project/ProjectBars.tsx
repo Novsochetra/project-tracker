@@ -1,5 +1,6 @@
 import { projectDisplayName, projectDisplayRepo, type Project } from '@tracker/shared';
 import { Folder, Plus } from 'lucide-react';
+import type { Ref } from 'react';
 import { useSheets } from '../../app/sheets/context';
 import { Icon } from '../../components';
 import { useIsPhone } from '../../lib/media';
@@ -21,19 +22,19 @@ export function ProjectNavBar({ project }: { project: Project }) {
   );
 }
 
-export function ProjectBottomBar({
-  projectKey,
-  onSearch,
-}: {
+interface ProjectBottomBarProps {
   projectKey: string;
   onSearch: () => void;
-}) {
+  searchRef: Ref<HTMLButtonElement>;
+}
+
+export function ProjectBottomBar({ projectKey, onSearch, searchRef }: ProjectBottomBarProps) {
   const sheets = useSheets();
 
   // Search sits at the bottom with New ticket, within a thumb's reach (PT-296).
   return (
     <BottomBar floating wide>
-      <BottomSearch onSearch={onSearch} />
+      <BottomSearch ref={searchRef} onSearch={onSearch} />
       <FloatingButton
         icon={Plus}
         aria-label="New ticket"
