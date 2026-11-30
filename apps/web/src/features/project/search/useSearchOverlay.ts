@@ -6,6 +6,12 @@ import { lockBodyScroll } from '../../../overlays/scrollLock';
 // The sheets' overlay rules without their focus handling: the field is focused inside the tap,
 // and focus goes back to the capsule only on Cancel, not when a ticket is opened over the layer.
 // Inactive while another screen is on top, so that screen's scroll and status bar tap still work.
+// Focus left on the page, as a blur leaves it, starts again from the layer.
+function trapInside(event: KeyboardEvent, layer: HTMLElement): void {
+  if (!layer.contains(document.activeElement)) layer.focus({ preventScroll: true });
+  trapTab(event, layer);
+}
+
 export function useSearchOverlay(
   active: boolean,
   onClose: () => void,
@@ -27,7 +33,7 @@ export function useSearchOverlay(
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || !isTopOverlay(token)) return;
 
-      if (event.key === 'Tab') trapTab(event, layer);
+      if (event.key === 'Tab') trapInside(event, layer);
       if (event.key !== 'Escape') return;
 
       event.preventDefault();

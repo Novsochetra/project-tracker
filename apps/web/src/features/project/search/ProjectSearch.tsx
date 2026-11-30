@@ -53,8 +53,11 @@ function statusLine(query: string, count: number): string {
 
 // The keyboard's Search key has nothing to send: results show as you type, so it puts the keyboard
 // away and shows the rows it covered. An Enter that picks a Japanese or Chinese word is not it.
+// Focus moves to the layer rather than to the page, so Tab stays in it.
 function onFieldKey(event: KeyboardEvent<HTMLInputElement>): void {
-  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur();
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+
+  event.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
 }
 
 // A timer, not animationend, which never comes while the page is hidden or the motion is off.
@@ -82,9 +85,8 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
   const resultsRef = useRef<HTMLDivElement>(null);
   useSearchOverlay(search.open && isTop, search.cancel, layerRef);
   useScrollEdge(resultsRef, headerRef);
-  // The layer ends where the keyboard starts, so every result can be scrolled into sight. Only
-  // its bottom edge follows the keyboard, behind it, so the lag of the viewport's events never
-  // shows.
+  // The results pad their end by the keyboard, so every row can be scrolled into sight. The layer
+  // itself covers the whole screen, so the late viewport events never uncover what is behind it.
   const { inset } = useKeyboardInset();
   const results = useMemo(
     () => searchProjectTickets(board.tickets, search.query),

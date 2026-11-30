@@ -3,7 +3,8 @@
 .presence {
   position: fixed;
   inset: 0;
-  z-index: var(--z-sheet);
+  z-index: var(--z-screen-layer);
+  background: var(--grouped-bg);
   animation: search-in var(--duration-fade) var(--ease-out) backwards;
 }
 
@@ -14,10 +15,15 @@
 
 .layer {
   position: absolute;
-  inset: 0 0 var(--search-keyboard, 0px);
+  inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--page);
+  background: var(--grouped-bg);
+}
+
+/* It takes focus only so Tab stays in it once the keyboard is put away; it is no control. */
+.layer:focus {
+  outline: none;
 }
 
 .header {
@@ -36,7 +42,9 @@
   border-bottom-color: var(--line);
 }
 
+/* White on the grouped gray, as a grouped list's cards are. */
 label.field {
+  background: var(--grouped-surface);
   flex: 1 1 auto;
   width: auto;
   min-width: 0;
@@ -67,15 +75,15 @@ label.field {
   overscroll-behavior: contain;
   background: var(--grouped-bg);
   padding: var(--space-2) calc(var(--space-4) + var(--safe-right))
-    calc(var(--space-6) + var(--safe-bottom)) calc(var(--space-4) + var(--safe-left));
+    calc(var(--space-6) + max(var(--safe-bottom), var(--search-keyboard, 0px)))
+    calc(var(--space-4) + var(--safe-left));
 }
 
 .sectionLabel {
   margin: var(--space-3) var(--space-4) var(--space-2);
   color: var(--muted);
   font-size: var(--size-caption);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
 }
 

@@ -83,6 +83,23 @@ describe('regression: phone search is a layer, not a field on the keyboard', () 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  // Second review of PT-300: the Search key's blur left focus on the page, and Tab then reached
+  // New ticket and the capsule behind the layer.
+  it('keeps Tab inside the layer after the Search key', async () => {
+    const user = userEvent.setup();
+    renderProject();
+    await screen.findByRole('region', { name: 'To do' });
+    await user.click(screen.getByRole('button', { name: 'Search' }));
+    const layer = screen.getByRole('dialog', { name: 'Search tickets' });
+    await user.type(within(layer).getByRole('searchbox'), 'mob{Enter}');
+    expect(layer).toHaveFocus();
+    await user.tab();
+    expect(layer).toContainElement(document.activeElement as HTMLElement);
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(layer).toContainElement(document.activeElement as HTMLElement);
+  });
+
   // Review of PT-300: the layer stays under a ticket opened from it, and its scroll lock kept the
   // ticket's status bar tap from scrolling to the top.
   it('releases the page while a ticket opened from it is on top, and keeps the search', async () => {
