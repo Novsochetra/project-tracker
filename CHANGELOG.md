@@ -2,6 +2,11 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.4.2 (2026-11-30)
+
+- On a phone, tapping the search at the bottom opens a search screen of its own, as in iOS apps: the field sits at the top with Cancel, and the results scroll right down to the keyboard. Before, the field rode up with the keyboard, jumped after it and left the list unscrollable. Your most recently changed tickets show before you type; tapping one opens it, and going back returns to your search (PT-300)
+- A search typed on desktop no longer keeps filtering the list unseen after the window narrows to a phone's (PT-300)
+
 ## v2.4.1 (2026-11-29)
 
 - An agent can attach only files it uploaded itself, and only while they are on no ticket or comment, so it can no longer move a file off your ticket onto its own comment (PT-279)
