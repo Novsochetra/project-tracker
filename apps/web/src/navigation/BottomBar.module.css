@@ -48,12 +48,6 @@
   align-items: center;
 }
 
-/* While its own field is edited the bar rides on the keyboard, a gap above it; the home
-   indicator's inset is under the keyboard then. */
-.bar[data-lifted] {
-  translate: 0 min(0px, calc(var(--safe-bottom) - var(--bar-keyboard, 0px)));
-}
-
 /* Sideways a phone has about 300px of height under Safari's bars: less room around the buttons,
    which end where the home indicator's area starts. */
 @media (pointer: coarse) and (device-width < 600px) and (width >= 600px),

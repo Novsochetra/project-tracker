@@ -1,0 +1,161 @@
+/* Above the screen's bars, inside its stack layer, so a pushed ticket covers it and going back
+   finds it as it was. */
+.presence {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  animation: search-in var(--duration-fade) var(--ease-out) backwards;
+}
+
+.presence[data-closing] {
+  animation: search-out var(--duration-sheet-out) var(--ease-in) forwards;
+  pointer-events: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0 0 var(--search-keyboard, 0px);
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: calc(var(--safe-top) + var(--space-2)) calc(var(--space-4) + var(--safe-right))
+    var(--space-2) calc(var(--space-4) + var(--safe-left));
+  border-bottom: 1px solid var(--line);
+  animation: field-in var(--duration-sheet-in) var(--ease-out) backwards;
+}
+
+label.field {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+/* A text button with the 44px target, tinted as iOS's Cancel. */
+.cancel {
+  flex: none;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: var(--size-body);
+  cursor: pointer;
+}
+
+.cancel:active {
+  opacity: var(--dim-pressed);
+}
+
+/* Its own scroller: the page behind stays put, and the end of the list stops at the keyboard. */
+.results {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--grouped-bg);
+  padding: var(--space-2) calc(var(--space-4) + var(--safe-right))
+    calc(var(--space-6) + var(--safe-bottom)) calc(var(--space-4) + var(--safe-left));
+}
+
+.sectionLabel {
+  margin: var(--space-3) var(--space-4) var(--space-2);
+  color: var(--muted);
+  font-size: var(--size-caption);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-group);
+  background: var(--grouped-surface);
+  overflow: hidden;
+}
+
+.card li + li .row {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.row:active {
+  background: var(--grouped-row-hover);
+}
+
+.glyph {
+  flex: none;
+}
+
+.key {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--size-secondary);
+}
+
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status {
+  color: var(--muted);
+  font-size: var(--size-secondary);
+  white-space: nowrap;
+}
+
+.empty {
+  margin: var(--space-8) var(--space-4) 0;
+  color: var(--muted);
+  font-size: var(--size-body);
+  text-align: center;
+}
+
+.empty:empty {
+  display: none;
+}
+
+@keyframes search-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes search-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The field comes down into place as the layer fades in, as iOS's search moves its field up. */
+@keyframes field-in {
+  from {
+    transform: translateY(var(--space-4));
+  }
+}

@@ -56,7 +56,7 @@ test.describe('a phone held sideways in Safari', () => {
 // both edges, and List/Board is in •••.
 async function bottomToolsFit(page: Page, inset = 0): Promise<void> {
   await page.goto('/p/MOB');
-  const search = page.getByRole('searchbox', { name: 'Search tickets' });
+  const search = page.getByRole('button', { name: 'Search', exact: true });
   const newTicket = page.getByRole('button', { name: 'New ticket', exact: true });
   await expect(search).toBeVisible();
   const width = page.viewportSize()!.width;

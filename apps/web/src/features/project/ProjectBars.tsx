@@ -21,13 +21,19 @@ export function ProjectNavBar({ project }: { project: Project }) {
   );
 }
 
-export function ProjectBottomBar({ projectKey }: { projectKey: string }) {
+export function ProjectBottomBar({
+  projectKey,
+  onSearch,
+}: {
+  projectKey: string;
+  onSearch: () => void;
+}) {
   const sheets = useSheets();
 
   // Search sits at the bottom with New ticket, within a thumb's reach (PT-296).
   return (
     <BottomBar floating wide>
-      <BottomSearch projectKey={projectKey} />
+      <BottomSearch onSearch={onSearch} />
       <FloatingButton
         icon={Plus}
         aria-label="New ticket"
