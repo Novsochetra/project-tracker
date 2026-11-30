@@ -24,17 +24,19 @@ export function ProjectNavBar({ project }: { project: Project }) {
 
 interface ProjectBottomBarProps {
   projectKey: string;
+  searchOpen: boolean;
   onSearch: () => void;
   searchRef: Ref<HTMLButtonElement>;
 }
 
-export function ProjectBottomBar({ projectKey, onSearch, searchRef }: ProjectBottomBarProps) {
+export function ProjectBottomBar(props: ProjectBottomBarProps) {
+  const { projectKey, searchOpen, onSearch, searchRef } = props;
   const sheets = useSheets();
 
   // Search sits at the bottom with New ticket, within a thumb's reach (PT-296).
   return (
     <BottomBar floating wide>
-      <BottomSearch ref={searchRef} onSearch={onSearch} />
+      <BottomSearch ref={searchRef} expanded={searchOpen} onSearch={onSearch} />
       <FloatingButton
         icon={Plus}
         aria-label="New ticket"

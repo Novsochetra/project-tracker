@@ -17,6 +17,7 @@ import { TicketList } from './TicketList';
 import { useViewMode } from './viewModeStore';
 import { ProjectSearch } from './search/ProjectSearch';
 import { useProjectSearch } from './search/useProjectSearch';
+import { useSearchLayout } from './search/useSearchLayout';
 
 const NO_LABELS: readonly Label[] = [];
 
@@ -31,6 +32,7 @@ function ProjectView({ board, onRefresh }: ProjectViewProps) {
   const viewMode = useViewMode(project.key);
   const { search, inputRef, capsuleRef } = useProjectSearch();
   const isPhone = useIsPhone();
+  useSearchLayout(project.key, isPhone, search);
 
   return (
     <ProjectLabelsContext value={board.labels ?? NO_LABELS}>
@@ -42,7 +44,12 @@ function ProjectView({ board, onRefresh }: ProjectViewProps) {
           {viewMode === 'board' ? <TicketBoard board={board} /> : <TicketList board={board} />}
         </div>
       </PullToRefresh>
-      <ProjectBottomBar projectKey={project.key} onSearch={search.start} searchRef={capsuleRef} />
+      <ProjectBottomBar
+        projectKey={project.key}
+        searchOpen={search.open}
+        onSearch={search.start}
+        searchRef={capsuleRef}
+      />
       {isPhone && <ProjectSearch board={board} search={search} inputRef={inputRef} />}
     </ProjectLabelsContext>
   );
