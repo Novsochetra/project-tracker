@@ -30,14 +30,33 @@ declare global {
   }
 }
 
-// Every animation frame for `ms`, where each ticket shows: its row's top and opacity, or, once it
-// has gone, the opacity of the copy fading out where it was. What a person sees, frame by frame.
+// Every animation frame for `ms`, what a person sees of each ticket: its row while the row is in
+// its scroller's sight, else the copy fading out where it was. Its top, its opacity (none when
+// neither shows), the card's height and how many copies there are.
 async function sample(page: Page, keys: string[], ms: number): Promise<() => Promise<Samples>> {
   await page.evaluate(
     ({ keys, ms }) => {
       const samples: Samples = Object.fromEntries(keys.map((key) => [key, []]));
       const named = (key: string, element: Element) =>
         new RegExp(`^\\s*${key}(?!\\d)`).test(element.textContent ?? '');
+      const scrollerOf = (element: Element) => {
+        let node = element.parentElement;
+        while (node && !/auto|scroll/.test(getComputedStyle(node).overflowY)) {
+          node = node.parentElement;
+        }
+
+        return node;
+      };
+
+      const inSight = (element: Element | undefined) => {
+        if (!element) return false;
+
+        const box = element.getBoundingClientRect();
+        const view = scrollerOf(element)?.getBoundingClientRect();
+
+        return !view || (box.bottom > view.top && box.top < view.bottom);
+      };
+
       const read = () => {
         const card = document.querySelector('[data-flip-box]');
         const ghosts = [...document.querySelectorAll('[data-flip-ghost]')];
@@ -45,16 +64,11 @@ async function sample(page: Page, keys: string[], ms: number): Promise<() => Pro
           const row = [...document.querySelectorAll('[data-flip]:not([data-flip-box])')].find(
             (element) => named(key, element),
           );
+          const face = row && (row.closest('button') ?? row.querySelector('button') ?? row);
           const ghost = ghosts.find((element) => named(key, element));
-          const shown = row ?? ghost;
+          const shown = inSight(face) ? row : inSight(ghost) ? ghost : undefined;
           samples[key]!.push({
-            top: row
-              ? (
-                  row.closest('button') ??
-                  row.querySelector('button') ??
-                  row
-                ).getBoundingClientRect().top
-              : null,
+            top: shown ? (shown === row ? face! : shown).getBoundingClientRect().top : null,
             opacity: shown ? Number(getComputedStyle(shown).opacity) : 0,
             card: card ? card.getBoundingClientRect().height : null,
             ghosts: ghosts.length,
@@ -301,25 +315,39 @@ test.describe('search results move instead of jumping', () => {
     await expect(page.getByRole('button', { name: 'Search' })).toContainText(/⌘K|Ctrl K/);
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Search' });
-    const option = palette.getByRole('option', { name: /^WEB-3(?!\d)/ });
-    await expect(option).toBeAttached();
-    for (let i = 0; i < 18; i++) await page.keyboard.press('ArrowDown');
-    await expect(option).toBeInViewport();
-    await settled(palette);
     const scroller = palette.locator('[role="listbox"]').locator('xpath=..');
-    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const field = palette.getByRole('combobox');
+    const tickets = palette.getByRole('group', { name: 'Tickets' }).getByRole('option');
+    await field.fill('item');
+    await expect(tickets).toHaveCount(16);
+    // Part way down, so some options show both before and after typing takes the highlight, and
+    // the list, back to the top.
+    for (let i = 0; i < 30; i++) {
+      if ((await scroller.evaluate((element) => element.scrollTop)) >= 120) break;
+      await page.keyboard.press('ArrowDown');
+    }
 
-    const samples = await sample(page, ['WEB-3'], 1200);
-    await palette.getByRole('combobox').fill('item');
-    await expect(palette.getByRole('group', { name: 'Tickets' }).getByRole('option')).toHaveCount(
-      16,
-    );
+    await settled(palette);
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThanOrEqual(120);
+
+    const keys = Array.from({ length: 16 }, (_, i) => `WEB-${i + 1}`);
+    const samples = await sample(page, keys, 1200);
+    await field.fill('item s');
     const seen = await samples();
+    await expect(tickets).toHaveCount(16);
     await settled(palette);
 
-    const moves = tops(seen['WEB-3']!);
-    for (let i = 1; i < moves.length; i++) {
-      expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(80);
+    // What shows before and after the list scrolls back moves there frame by frame, never by a
+    // jump the size of the scroll.
+    const both = keys.filter(
+      (key) => seen[key]![0]!.top !== null && seen[key]!.at(-1)!.top !== null,
+    );
+    expect(both.length).toBeGreaterThan(0);
+    for (const key of both) {
+      const moves = tops(seen[key]!);
+      for (let i = 1; i < moves.length; i++) {
+        expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(80);
+      }
     }
   });
 });
