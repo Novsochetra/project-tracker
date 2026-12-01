@@ -1,0 +1,19 @@
+.frame {
+  position: relative;
+  /* Chrome would move the scroll to keep a row in place while a box above it resizes. */
+  overflow-anchor: none;
+}
+
+/* It scrolls with the frame's content. It comes first, so a box after it (positioned) draws over
+   the copies fading out in it. */
+.ghosts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ghost {
+  position: absolute;
+  margin: 0;
+  pointer-events: none;
+}

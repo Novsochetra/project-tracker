@@ -2,6 +2,8 @@ import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { errorMessage } from '../../api';
 import type { SheetProps } from '../../app/sheets/types';
 import { SearchField } from '../../components/SearchField';
+import { FLIP_HOLD_MS, FlipFrame } from '../../flip';
+import { useHeldFor } from '../../lib/useHeldFor';
 import { useIsPhone } from '../../lib/media';
 import { Sheet, SheetTextButton } from '../../overlays';
 import styles from './SearchPalette.module.css';
@@ -12,16 +14,23 @@ const LIST_ID = 'search-results';
 
 type Palette = ReturnType<typeof useSearchPalette>;
 
-function statusText({ items, pending, text }: Palette): string {
-  if (items.length > 0) return '';
-  if (pending) return 'Searching…';
+interface StatusText {
+  kind: 'searching' | 'none';
+  text: string;
+}
 
-  return text.trim() ? `No matches for “${text.trim()}”` : '';
+// "Searching…" only once a search is slow: a quick answer replaces the rows it holds (`hold`
+// below) without the words flashing between them.
+function statusText({ items, pending, text }: Palette, slow: boolean): StatusText | null {
+  if (items.length > 0) return null;
+  if (pending) return slow ? { kind: 'searching', text: 'Searching…' } : null;
+
+  return text.trim() ? { kind: 'none', text: `No matches for “${text.trim()}”` } : null;
 }
 
 // Outside the listbox, which may hold only options. Always there, so a screen reader hears it
-// change.
-function StatusLine({ palette }: { palette: Palette }) {
+// change. Keyed by kind, not text, so typing on changes the words in place.
+function StatusLine({ palette, status }: { palette: Palette; status: StatusText | null }) {
   const { query } = palette;
   if (palette.items.length === 0 && query.isError && !query.data) {
     return (
@@ -33,24 +42,33 @@ function StatusLine({ palette }: { palette: Palette }) {
 
   return (
     <p role="status" className={styles.status}>
-      {statusText(palette)}
+      {status && <span data-flip={`status:${status.kind}`}>{status.text}</span>}
     </p>
   );
 }
 
 function Results({ palette }: { palette: Palette }) {
-  const { activeId } = palette;
+  const { activeId, pending } = palette;
+  const slow = useHeldFor(pending, FLIP_HOLD_MS);
+  const status = statusText(palette, slow);
+  // Recent tickets never stand in for results (useTicketSearch), but their copies hold while the
+  // first results are on the way, so the rows that stay glide instead of blinking out and in.
+  const hold = pending && palette.items.length === 0 && !slow;
   // jsdom has no scrollIntoView.
   useEffect(() => {
     if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
   }, [activeId]);
 
   return (
-    <div className={styles.results}>
+    <FlipFrame className={styles.results} watch={[palette.sections, status?.kind]} hold={hold}>
       <div id={LIST_ID} role="listbox" aria-label="Results">
         {palette.sections.map((section) => (
           <div key={section.label} role="group" aria-label={section.label}>
-            <div className={styles.sectionLabel} aria-hidden="true">
+            <div
+              className={styles.sectionLabel}
+              data-flip={`label:${section.label}`}
+              aria-hidden="true"
+            >
               {section.label}
             </div>
             <div className={styles.options}>
@@ -68,8 +86,8 @@ function Results({ palette }: { palette: Palette }) {
           </div>
         ))}
       </div>
-      <StatusLine palette={palette} />
-    </div>
+      <StatusLine palette={palette} status={status} />
+    </FlipFrame>
   );
 }
 

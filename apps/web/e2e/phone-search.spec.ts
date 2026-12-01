@@ -1,5 +1,5 @@
 import { expect, isPhone, test } from './fixtures';
-import { seedProject, ticketRow } from './helpers';
+import { seedProject, settled, ticketRow } from './helpers';
 
 const many = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ title: `Search item ${i + 1}` }));
@@ -27,13 +27,20 @@ test.describe('phone search', () => {
     const results = layer.getByRole('list', { name: 'Tickets' });
     await expect(results.getByRole('button')).toHaveCount(24);
     await expect(layer.getByRole('button', { name: /^MOB-25\b/ })).toHaveCount(0);
+    // The card grows to its new rows (PT-301); scrolling before it has would stop short of them.
+    await settled(layer);
     // Mobile WebKit takes no mouse wheel; the browser's own scroll to the last row shows the
-    // results scroll in their own scroller and reach it.
-    const scroller = results.locator('xpath=..');
+    // results scroll in their own scroller (the row's nearest) and reach it.
     const last = results.getByRole('button', { name: /^MOB-1\b/ });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
-    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    const scrolled = await last.evaluate((row) => {
+      let node = row.parentElement;
+      while (node && getComputedStyle(node).overflowY !== 'auto') node = node.parentElement;
+
+      return node?.scrollTop ?? 0;
+    });
+    expect(scrolled).toBeGreaterThan(0);
     await page.screenshot({ path: info.outputPath('phone-search.png') });
 
     await results.getByRole('button', { name: /^MOB-3\b/ }).click();

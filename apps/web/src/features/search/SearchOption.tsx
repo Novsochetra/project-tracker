@@ -72,6 +72,7 @@ export function SearchOption({ item, active, terms, onHover, onOpen }: SearchOpt
     <button
       type="button"
       id={item.id}
+      data-flip={item.id}
       role="option"
       aria-selected={active}
       tabIndex={-1}
