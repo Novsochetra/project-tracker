@@ -1,0 +1,325 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, isPhone, test } from './fixtures';
+import { seedProject, settled } from './helpers';
+
+// Created oldest first, so Recent lists them from the last up: MOB-6 on top, MOB-1 at the bottom.
+// "search" keeps MOB-5 and MOB-2, which move up one slot and three.
+const TICKETS = [
+  'Crash on login',
+  'Search bar',
+  'Sync fails',
+  'Dark mode',
+  'Search results',
+  'Offline banner',
+].map((title) => ({ title }));
+
+interface Sample {
+  top: number | null;
+  opacity: number;
+  card: number | null;
+  ghosts: number;
+  // Whether its copy, if it has one, draws over everything rather than inside the card.
+  copyOnTop: boolean | null;
+}
+
+type Samples = Record<string, Sample[]>;
+
+declare global {
+  interface Window {
+    flipSamples?: Samples;
+  }
+}
+
+// Every animation frame for `ms`, where each ticket shows: its row's top and opacity, or, once it
+// has gone, the opacity of the copy fading out where it was. What a person sees, frame by frame.
+async function sample(page: Page, keys: string[], ms: number): Promise<() => Promise<Samples>> {
+  await page.evaluate(
+    ({ keys, ms }) => {
+      const samples: Samples = Object.fromEntries(keys.map((key) => [key, []]));
+      const named = (key: string, element: Element) =>
+        new RegExp(`^\\s*${key}(?!\\d)`).test(element.textContent ?? '');
+      const read = () => {
+        const card = document.querySelector('[data-flip-box]');
+        const ghosts = [...document.querySelectorAll('[data-flip-ghost]')];
+        for (const key of keys) {
+          const row = [...document.querySelectorAll('[data-flip]:not([data-flip-box])')].find(
+            (element) => named(key, element),
+          );
+          const ghost = ghosts.find((element) => named(key, element));
+          const shown = row ?? ghost;
+          samples[key]!.push({
+            top: row
+              ? (
+                  row.closest('button') ??
+                  row.querySelector('button') ??
+                  row
+                ).getBoundingClientRect().top
+              : null,
+            opacity: shown ? Number(getComputedStyle(shown).opacity) : 0,
+            card: card ? card.getBoundingClientRect().height : null,
+            ghosts: ghosts.length,
+            copyOnTop: ghost
+              ? !ghost.closest('[data-flip-box]') && getComputedStyle(ghost).zIndex !== 'auto'
+              : null,
+          });
+        }
+      };
+
+      const start = performance.now();
+      const tick = () => {
+        read();
+        if (performance.now() - start < ms) requestAnimationFrame(tick);
+        else window.flipSamples = samples;
+      };
+
+      delete window.flipSamples;
+      requestAnimationFrame(tick);
+    },
+    { keys, ms },
+  );
+
+  return async () => {
+    await page.waitForFunction(() => window.flipSamples !== undefined);
+
+    return page.evaluate(() => window.flipSamples!);
+  };
+}
+
+const tops = (samples: Sample[]) => samples.flatMap((one) => (one.top === null ? [] : [one.top]));
+
+// It glides: it starts where it was, passes through places between, never turns back, and rests
+// where it belongs.
+function expectGlide(samples: Sample[], from: number, to: number): void {
+  const seen = tops(samples);
+  const distance = Math.abs(from - to);
+  const toward = Math.sign(to - from);
+  expect(Math.abs(seen[0]! - from)).toBeLessThan(distance / 2);
+  expect(seen.at(-1)).toBeCloseTo(to, 0);
+  for (let i = 1; i < seen.length; i++) {
+    expect((seen[i]! - seen[i - 1]!) * toward).toBeGreaterThan(-0.5);
+  }
+
+  const between = seen.filter((top) => Math.abs(top - from) > 2 && Math.abs(top - to) > 2);
+  expect(between.length).toBeGreaterThan(4);
+}
+
+// It never blinks: no frame hides it or pops it back.
+function expectSteady(samples: Sample[]): void {
+  for (const one of samples) expect(one.opacity).toBeGreaterThan(0.99);
+}
+
+function expectNoPop(samples: Sample[]): void {
+  for (let i = 1; i < samples.length; i++) {
+    expect(samples[i]!.opacity - samples[i - 1]!.opacity).toBeLessThan(0.5);
+  }
+}
+
+const topOf = async (locator: Locator) => (await locator.boundingBox())!.y;
+
+async function openPhoneSearch(page: Page) {
+  await page.goto('/p/MOB');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const layer = page.getByRole('dialog', { name: 'Search tickets' });
+  await expect(layer.getByRole('list', { name: 'Recent' }).getByRole('button')).toHaveCount(6);
+  await settled(layer);
+
+  return { layer, field: layer.getByRole('searchbox', { name: 'Search tickets' }) };
+}
+
+const row = (layer: Locator, key: string) =>
+  layer.getByRole('button', { name: new RegExp(`^${key}(?!\\d)`) });
+
+// PT-301: the phone's search results swapped at once as you typed. Now the rows that stay glide to
+// their new places, the card shrinks and grows with them, new rows fade in and gone ones fade out
+// where they were, and a keystroke in the middle of that picks up from what shows.
+test.describe('search results move instead of jumping', () => {
+  test.beforeEach(async ({ api }) => {
+    await seedProject(api, 'Mobile app', 'MOB', TICKETS);
+  });
+
+  test('phone: kept rows glide up, the card shrinks, gone rows fade out', async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info.project.name), 'The search layer is the phone’s');
+    const { layer, field } = await openPhoneSearch(page);
+    const card = layer.locator('[data-flip-box]');
+    const twoFrom = await topOf(row(layer, 'MOB-2'));
+    const fiveFrom = await topOf(row(layer, 'MOB-5'));
+    const cardFrom = (await card.boundingBox())!.height;
+
+    const samples = await sample(page, ['MOB-2', 'MOB-5', 'MOB-6'], 600);
+    await field.fill('search');
+    const seen = await samples();
+
+    await expect(layer.getByRole('list', { name: 'Tickets' }).getByRole('button')).toHaveCount(2);
+    await settled(layer);
+    expectGlide(seen['MOB-2']!, twoFrom, await topOf(row(layer, 'MOB-2')));
+    expectGlide(seen['MOB-5']!, fiveFrom, await topOf(row(layer, 'MOB-5')));
+    expectSteady(seen['MOB-2']!);
+    expectSteady(seen['MOB-5']!);
+
+    const heights = seen['MOB-2']!.map((one) => one.card!);
+    const cardTo = (await card.boundingBox())!.height;
+    expect(cardTo).toBeLessThan(cardFrom / 2);
+    expect(
+      heights.filter((height) => height < cardFrom - 2 && height > cardTo + 2).length,
+    ).toBeGreaterThan(4);
+    for (let i = 1; i < heights.length; i++)
+      expect(heights[i]!).toBeLessThanOrEqual(heights[i - 1]! + 0.5);
+
+    // MOB-6 fades out where it was instead of vanishing, and its copy goes once it has.
+    const gone = seen['MOB-6']!.map((one) => one.opacity);
+    expect(gone.some((opacity) => opacity > 0.05 && opacity < 0.95)).toBe(true);
+    expectNoPop(seen['MOB-6']!);
+    expect(Math.max(...seen['MOB-6']!.map((one) => one.ghosts))).toBeGreaterThanOrEqual(4);
+    await expect(layer.locator('[data-flip-ghost]')).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath('search-motion-settled.png') });
+  });
+
+  test('phone: typing back mid-motion turns the rows round from where they show', async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info.project.name), 'The search layer is the phone’s');
+    const { layer, field } = await openPhoneSearch(page);
+    const twoHome = await topOf(row(layer, 'MOB-2'));
+
+    const samples = await sample(page, ['MOB-2', 'MOB-6'], 900);
+    await field.fill('search');
+    await page.waitForTimeout(90);
+    await field.fill('');
+    const seen = await samples();
+
+    await expect(layer.getByRole('list', { name: 'Recent' }).getByRole('button')).toHaveCount(6);
+    await settled(layer);
+    expect(await topOf(row(layer, 'MOB-2'))).toBeCloseTo(twoHome, 0);
+    expectSteady(seen['MOB-2']!);
+    // No frame jumps: the row turns round where it is rather than restarting from either end.
+    const moves = tops(seen['MOB-2']!);
+    for (let i = 1; i < moves.length; i++) {
+      expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(45);
+    }
+
+    // MOB-6 comes back from its fading copy: no frame shows neither, and it never pops in.
+    expectNoPop(seen['MOB-6']!);
+    expect(Math.min(...seen['MOB-6']!.map((one) => one.opacity))).toBeGreaterThan(0);
+    await expect(layer.locator('[data-flip-ghost]')).toHaveCount(0);
+  });
+
+  test('phone: no matches shrinks the card away, and the rows come back', async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info.project.name), 'The search layer is the phone’s');
+    const { layer, field } = await openPhoneSearch(page);
+
+    await field.fill('zzz');
+    await expect(layer.getByText('No matches for “zzz”')).toBeVisible();
+    await settled(layer);
+    expect((await layer.locator('[data-flip-box]').boundingBox())!.height).toBe(0);
+    await expect(layer.getByRole('list')).toHaveCount(0);
+
+    const samples = await sample(page, ['MOB-6'], 500);
+    await field.fill('');
+    const seen = await samples();
+    await settled(layer);
+    expectNoPop(seen['MOB-6']!);
+    expect(seen['MOB-6']!.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    await expect(layer.getByRole('list', { name: 'Recent' }).getByRole('button')).toHaveCount(6);
+  });
+
+  test('phone, reduced motion: rows fade instead of sliding, gone ones where they were', async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info.project.name), 'The search layer is the phone’s');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { layer, field } = await openPhoneSearch(page);
+    const twoFrom = await topOf(row(layer, 'MOB-2'));
+
+    const samples = await sample(page, ['MOB-2', 'MOB-6'], 500);
+    await field.fill('search');
+    const seen = await samples();
+    await settled(layer);
+    const twoTo = await topOf(row(layer, 'MOB-2'));
+
+    // MOB-2 is never drawn between its places: it fades in where it lands.
+    for (const top of tops(seen['MOB-2']!)) {
+      expect(Math.min(Math.abs(top - twoFrom), Math.abs(top - twoTo))).toBeLessThan(0.5);
+    }
+
+    const landing = seen['MOB-2']!.filter(
+      (one) => one.top !== null && Math.abs(one.top - twoTo) < 0.5,
+    );
+    expect(landing.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    expectNoPop(seen['MOB-2']!);
+
+    // MOB-6 fades out where it was, its copy over everything, so no row or card edge hides it.
+    const going = seen['MOB-6']!.filter((one) => one.copyOnTop !== null);
+    expect(going.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    expect(going.every((one) => one.copyOnTop)).toBe(true);
+    expectNoPop(seen['MOB-6']!);
+  });
+
+  test('desktop: the palette’s kept options glide as results arrive', async ({ page }, info) => {
+    test.skip(isPhone(info.project.name), 'The palette opens with the keyboard on desktops');
+    await page.goto('/p/MOB');
+    await expect(page.getByRole('button', { name: 'Search' })).toContainText(/⌘K|Ctrl K/);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Search' });
+    const option = (key: string) =>
+      palette.getByRole('option', { name: new RegExp(`^${key}(?!\\d)`) });
+    await expect(option('MOB-2')).toBeVisible();
+    await settled(palette);
+    const twoFrom = await topOf(option('MOB-2'));
+
+    const samples = await sample(page, ['MOB-2'], 900);
+    await palette.getByRole('combobox').fill('search');
+    await expect(palette.getByRole('group', { name: 'Tickets' }).getByRole('option')).toHaveCount(
+      2,
+    );
+    const seen = await samples();
+    await settled(palette);
+
+    const twoTo = await topOf(option('MOB-2'));
+    expect(twoTo).not.toBeCloseTo(twoFrom, 0);
+    const moves = tops(seen['MOB-2']!).filter((top) => Math.abs(top - twoFrom) > 2);
+    expect(moves.filter((top) => Math.abs(top - twoTo) > 2).length).toBeGreaterThan(4);
+    expectNoPop(seen['MOB-2']!);
+    await expect(palette.locator('[data-flip-ghost]')).toHaveCount(0);
+  });
+
+  test('desktop: typing after the arrows scrolled the palette moves its options without a jump', async ({
+    page,
+    api,
+  }, info) => {
+    test.skip(isPhone(info.project.name), 'The palette opens with the keyboard on desktops');
+    await seedProject(
+      api,
+      'Website',
+      'WEB',
+      Array.from({ length: 16 }, (_, i) => ({ title: `Search item ${i + 1}` })),
+    );
+    await page.goto('/p/WEB');
+    await expect(page.getByRole('button', { name: 'Search' })).toContainText(/⌘K|Ctrl K/);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Search' });
+    const option = palette.getByRole('option', { name: /^WEB-3(?!\d)/ });
+    await expect(option).toBeAttached();
+    for (let i = 0; i < 18; i++) await page.keyboard.press('ArrowDown');
+    await expect(option).toBeInViewport();
+    await settled(palette);
+    const scroller = palette.locator('[role="listbox"]').locator('xpath=..');
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+    const samples = await sample(page, ['WEB-3'], 1200);
+    await palette.getByRole('combobox').fill('item');
+    await expect(palette.getByRole('group', { name: 'Tickets' }).getByRole('option')).toHaveCount(
+      16,
+    );
+    const seen = await samples();
+    await settled(palette);
+
+    const moves = tops(seen['WEB-3']!);
+    for (let i = 1; i < moves.length; i++) {
+      expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(80);
+    }
+  });
+});

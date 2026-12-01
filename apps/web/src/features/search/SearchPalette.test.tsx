@@ -213,8 +213,8 @@ describe('search palette', () => {
     await user.keyboard('{Meta>}k{/Meta}');
     await waitFor(() => expect(field()).toHaveFocus());
     await user.type(field(), 'zzz');
-    const status = await screen.findByText('Searching…');
-    expect(status).toHaveAttribute('role', 'status');
+    const status = (await screen.findByText('Searching…')).closest<HTMLElement>('[role="status"]');
+    expect(status).toBeInstanceOf(HTMLElement);
     expect(screen.getByRole('listbox')).not.toContainElement(status);
   });
 
