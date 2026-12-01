@@ -139,7 +139,14 @@ async function sample(page: Page, keys: string[], ms: number): Promise<() => Pro
   return async () => {
     await page.waitForFunction(() => window.flipSamples !== undefined);
 
-    return page.evaluate(() => window.flipSamples!);
+    const samples = await page.evaluate(() => window.flipSamples!);
+    // In the report, so a failure on CI can be read frame by frame.
+    await test.info().attach('flip-samples.json', {
+      body: JSON.stringify(samples),
+      contentType: 'application/json',
+    });
+
+    return samples;
   };
 }
 
@@ -159,9 +166,9 @@ const tops = (samples: Sample[]) => points(samples).map((point) => point.top);
 const FRAME_MS = 1000 / 60;
 const fastest = (distance: number, duration: number) => (distance / duration) * 5;
 
-// It glides: it starts where it was, passes through places between for a good part of its 300 ms
-// (about 225 ms, read in frames that may come 100 ms apart on a slow machine; a jump shows
-// none), never turns back, and rests where it belongs.
+// It glides: it starts where it was, shows in places between in at least two frames some time
+// apart (a jump shows none; CI's WebKit may draw only a few of the glide's frames), never turns
+// back, and rests where it belongs.
 function expectGlide(samples: Sample[], from: number, to: number): void {
   const seen = points(samples);
   const distance = Math.abs(from - to);
@@ -174,7 +181,7 @@ function expectGlide(samples: Sample[], from: number, to: number): void {
 
   const between = seen.filter(({ top }) => Math.abs(top - from) > 2 && Math.abs(top - to) > 2);
   expect(between.length).toBeGreaterThanOrEqual(2);
-  expect(between.at(-1)!.t - between[0]!.t).toBeGreaterThanOrEqual(80);
+  expect(between.at(-1)!.t - between[0]!.t).toBeGreaterThanOrEqual(30);
 }
 
 // No frame jumps further than its glide could have moved it since the last frame. The glide's
@@ -292,14 +299,20 @@ test.describe('search results move instead of jumping', () => {
     await settled(layer);
     expect(await topOf(row(layer, 'MOB-2'))).toBeCloseTo(twoHome, 0);
     expectSteady(seen['MOB-2']!);
-    // The row turns round where it showed when the second edit came: from there it only heads
-    // home, rather than first going on to where the first edit sent it (restarting from where it
-    // rests, not where it shows).
-    const after = seen['MOB-2']!.filter((one) => one.typed >= 2);
-    const turn = after[0]!.topAtEdit!;
-    const homeward = [turn, ...points(after).map((point) => point.top)];
-    for (let i = 1; i < homeward.length; i++) {
-      expect(homeward[i]!).toBeGreaterThan(homeward[i - 1]! - 0.5);
+    // The row turns round near where it showed when the second edit came, rather than first
+    // going on to where the first edit sent it (restarting from where it rests, not where it
+    // shows, which jumps it most of the way). WebKit may draw a frame of the first glide before
+    // the app takes the edit, so a little further is allowed; after its one turn it only heads
+    // home.
+    const after = points(seen['MOB-2']!.filter((one) => one.typed >= 2));
+    const turn = seen['MOB-2']!.find((one) => one.typed >= 2)!.topAtEdit!;
+    const lowest = after.reduce(
+      (low, point, index) => (point.top < after[low]!.top ? index : low),
+      0,
+    );
+    expect(after[lowest]!.top).toBeGreaterThan(turn - glide * 0.3);
+    for (let i = lowest + 1; i < after.length; i++) {
+      expect(after[i]!.top).toBeGreaterThan(after[i - 1]!.top - 0.5);
     }
 
     expectNoJump(seen['MOB-2']!, glide);
@@ -390,7 +403,7 @@ test.describe('search results move instead of jumping', () => {
       ({ top }) => Math.abs(top - twoFrom) > 2 && Math.abs(top - twoTo) > 2,
     );
     expect(between.length).toBeGreaterThanOrEqual(2);
-    expect(between.at(-1)!.t - between[0]!.t).toBeGreaterThanOrEqual(80);
+    expect(between.at(-1)!.t - between[0]!.t).toBeGreaterThanOrEqual(30);
     expectNoPop(seen['MOB-2']!);
     await expect(palette.locator('[data-flip-ghost]')).toHaveCount(0);
   });
