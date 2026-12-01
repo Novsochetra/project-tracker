@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { DURATION, EASE } from '../design/motion';
 import type { Enter, Glide, Leave, Offset, Place } from './flipPlan';
 import { FLIP_GHOST } from './flipRead';
@@ -53,6 +54,7 @@ export interface GhostSpot {
   layer: HTMLElement;
   // Where the layer shows once its box's glide begins.
   origin: Offset;
+  onTop: boolean;
 }
 
 function px(value: number): string {
@@ -60,9 +62,9 @@ function px(value: number): string {
 }
 
 // The copy rests at no opacity, so it never shows whole between its fade's end and its removal.
-export function mountGhost({ leave, copy, layer, origin }: GhostSpot): HTMLElement {
+export function mountGhost({ leave, copy, layer, origin, onTop }: GhostSpot): HTMLElement {
   const ghost = document.createElement('div');
-  ghost.className = styles.ghost ?? '';
+  ghost.className = clsx(styles.ghost, onTop && styles.onTop);
   ghost.setAttribute(FLIP_GHOST, leave.key);
   Object.assign(ghost.style, {
     top: px(leave.place.top - origin.dy),

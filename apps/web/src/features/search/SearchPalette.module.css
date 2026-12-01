@@ -24,6 +24,11 @@
   overscroll-behavior: contain;
 }
 
+/* Positioned, so its options draw over the copies of gone ones fading out under them (PT-301). */
+.listbox {
+  position: relative;
+}
+
 .sectionLabel {
   padding: var(--space-2) var(--space-2) var(--space-1);
   color: var(--muted);
@@ -46,7 +51,8 @@
   padding: 6px var(--space-2);
   border: 0;
   border-radius: var(--radius-control);
-  background: transparent;
+  /* Opaque, so an option gliding over a gone one's copy covers it. */
+  background: var(--surface);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--size-secondary);
@@ -134,6 +140,11 @@
 .status {
   margin: 0;
   padding: var(--space-6) var(--space-3);
+}
+
+/* On the words, not the line, so their copy fading out looks the same. */
+.statusText {
+  display: block;
   color: var(--muted);
   font-size: var(--size-secondary);
   text-align: center;

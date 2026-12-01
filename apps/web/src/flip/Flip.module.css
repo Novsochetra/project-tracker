@@ -15,5 +15,11 @@
 .ghost {
   position: absolute;
   margin: 0;
+  /* A copied list item keeps no marker of its own. */
+  list-style: none;
   pointer-events: none;
+}
+
+.onTop {
+  z-index: 1;
 }

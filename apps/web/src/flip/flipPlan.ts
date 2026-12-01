@@ -76,10 +76,9 @@ function originOf(key: string, before: FlipBefore): Origin | null {
   if (real && shows(real, before.view)) return { place: real, ghost: false };
 
   const ghost = before.ghosts.get(key);
-  if (ghost && ghost.opacity > SEEN && shows(ghost, before.view))
-    return { place: ghost, ghost: true };
+  const seen = ghost && ghost.opacity > SEEN && shows(ghost, before.view);
 
-  return null;
+  return seen ? { place: ghost, ghost: true } : null;
 }
 
 const emptyPlan = (): FlipPlan => ({
@@ -116,22 +115,38 @@ const stillGlide = (glide: Glide, to: Place): boolean =>
 
 const NO_SHIFT: Offset = { dx: 0, dy: 0 };
 
-// One element that is there after the change and on screen: it glides from where it showed, or
-// comes in as new.
+const movedBetween = (from: Place, to: Place): boolean =>
+  Math.abs(from.top - to.top) >= MOVED || Math.abs(from.left - to.left) >= MOVED;
+
 interface Change {
   before: FlipBefore;
   reduced: boolean;
 }
 
+// Reduced motion swaps a slide for a fade: the row fades out where it was and in where it lands.
+// A copy it already left goes on fading.
+function crossfade(plan: FlipPlan, key: string, origin: Origin): void {
+  if (!origin.ghost) plan.leaves.push({ key, place: origin.place });
+  plan.enters.push({ key, fromOpacity: 0 });
+}
+
+// A row on screen after the change: it glides from where it showed, or comes in as new. One that
+// comes back takes over from its copy, so it never shows twice.
 function planPlace(plan: FlipPlan, key: string, to: Place, { before, reduced }: Change) {
   const origin = originOf(key, before);
-  if (origin?.ghost) plan.dropGhosts.push(key);
   if (!origin) {
     plan.enters.push({ key, fromOpacity: 0 });
 
     return;
   }
 
+  if (reduced && !to.isBox && movedBetween(origin.place, to)) {
+    crossfade(plan, key, origin);
+
+    return;
+  }
+
+  if (origin.ghost) plan.dropGhosts.push(key);
   const shift = (to.box && plan.shifts.get(to.box)) || NO_SHIFT;
   const glide = glideOf({ key, from: origin.place, to }, shift, reduced);
   if (to.isBox) plan.shifts.set(key, { dx: glide.dx, dy: glide.dy });
@@ -151,9 +166,7 @@ function planLeaves(plan: FlipPlan, before: FlipBefore, after: FlipAfter): void 
 const boxesFirst = (after: FlipAfter): [string, Place][] =>
   [...after.places].sort(([, one], [, other]) => Number(other.isBox) - Number(one.isBox));
 
-// How each element gets from where it showed before a change to where it rests after it: kept
-// ones glide (a box also resizes), new ones fade in, and the ones that went leave a copy to fade
-// out where they were. Reduced motion keeps the fades only.
+// Reduced motion keeps the fades only (ui-guidelines: slides become fades).
 export function planFlip(before: FlipBefore, after: FlipAfter, reduced: boolean): FlipPlan {
   const plan = emptyPlan();
   for (const [key, to] of boxesFirst(after)) {

@@ -116,16 +116,32 @@ describe('planFlip', () => {
     expect(plan.enters).toEqual([]);
   });
 
-  it('keeps only the fades with reduced motion', () => {
+  it('swaps slides for fades with reduced motion: a moved row fades out there and in here', () => {
     const card = (height: number) => place(100, { height, isBox: true });
     const plan = planFlip(
-      before({ card: card(132), one: row(144, { opacity: 0.5 }), two: row(188) }),
+      before({ card: card(132), one: row(144), two: row(188) }),
       after({ card: card(88), one: row(100), three: row(144) }),
       true,
     );
 
+    expect(plan.glides).toEqual([]);
+    expect(plan.enters).toEqual([
+      { key: 'one', fromOpacity: 0 },
+      { key: 'three', fromOpacity: 0 },
+    ]);
+    expect(plan.leaves.map((leave) => [leave.key, leave.place.top])).toEqual([
+      ['one', 144],
+      ['two', 188],
+    ]);
+  });
+
+  it('goes on with a fade under reduced motion where a row stays put', () => {
+    const plan = planFlip(
+      before({ one: place(100, { opacity: 0.5 }) }),
+      after({ one: place(100) }),
+      true,
+    );
+
     expect(plan.glides).toEqual([{ key: 'one', dx: 0, dy: 0, fromOpacity: 0.5, fromHeight: null }]);
-    expect(plan.enters).toEqual([{ key: 'three', fromOpacity: 0 }]);
-    expect(plan.leaves.map((leave) => leave.key)).toEqual(['two']);
   });
 });

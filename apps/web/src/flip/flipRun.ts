@@ -7,23 +7,30 @@ function dropGhosts(before: FlipSnapshot, keys: readonly string[]): void {
   for (const key of keys) before.ghostElements.get(key)?.remove();
 }
 
+interface Spotting {
+  frame: HTMLElement;
+  before: FlipSnapshot;
+  after: FrameRead;
+  plan: FlipPlan;
+  // Over everything and clipped by no box: with reduced motion a box snaps to its new size and a
+  // row to its new place, which would hide a copy left in the box.
+  onTop: boolean;
+}
+
 // Read before any animation starts: a started one moves what it is measured against.
-function ghostSpots(frame: HTMLElement, before: FlipSnapshot, after: FrameRead, plan: FlipPlan) {
+function ghostSpots({ frame, before, after, plan, onTop }: Spotting): GhostSpot[] {
   const spots: GhostSpot[] = [];
   for (const leave of plan.leaves) {
     const copy = before.clones.get(leave.key);
-    const box = leave.place.box && after.elements.has(leave.place.box) ? leave.place.box : null;
+    const kept = leave.place.box && after.elements.has(leave.place.box) ? leave.place.box : null;
+    const box = onTop ? null : kept;
     const layer = layerFor(frame, after.elements, box);
     if (!copy || !layer) continue;
 
     const rect = layer.getBoundingClientRect();
     const shift: Offset = (box && plan.shifts.get(box)) || { dx: 0, dy: 0 };
-    spots.push({
-      leave,
-      copy,
-      layer,
-      origin: { dx: rect.left + shift.dx, dy: rect.top + shift.dy },
-    });
+    const origin = { dx: rect.left + shift.dx, dy: rect.top + shift.dy };
+    spots.push({ leave, copy, layer, origin, onTop });
   }
 
   return spots;
@@ -44,7 +51,8 @@ export function flipFrame(frame: HTMLElement, before: FlipSnapshot, options: Fli
 
   dropGhosts(before, plan.dropGhosts);
   if (!options.hold) releaseHeld(frame);
-  const ghosts = ghostSpots(frame, before, after, plan).map((spot) => ({
+  const spotting = { frame, before, after, plan, onTop: options.reduced };
+  const ghosts = ghostSpots(spotting).map((spot) => ({
     ghost: mountGhost(spot),
     from: spot.leave.place.opacity,
   }));

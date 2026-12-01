@@ -1,4 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
+import clsx from 'clsx';
+import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { errorMessage } from '../../api';
 import type { SheetProps } from '../../app/sheets/types';
 import { SearchField } from '../../components/SearchField';
@@ -34,7 +35,7 @@ function StatusLine({ palette, status }: { palette: Palette; status: StatusText 
   const { query } = palette;
   if (palette.items.length === 0 && query.isError && !query.data) {
     return (
-      <p role="alert" className={styles.status}>
+      <p role="alert" className={clsx(styles.status, styles.statusText)}>
         {errorMessage(query.error)}
       </p>
     );
@@ -42,26 +43,37 @@ function StatusLine({ palette, status }: { palette: Palette; status: StatusText 
 
   return (
     <p role="status" className={styles.status}>
-      {status && <span data-flip={`status:${status.kind}`}>{status.text}</span>}
+      {status && (
+        <span data-flip={`status:${status.kind}`} className={styles.statusText}>
+          {status.text}
+        </span>
+      )}
     </p>
   );
 }
 
+// Inside the frame, whose motion is read after its children's layout effects: the scroll to the
+// highlight is part of the change it moves, so typing after the arrows scrolled never jumps.
+function ScrollToActive({ activeId }: { activeId: string | undefined }) {
+  // jsdom has no scrollIntoView.
+  useLayoutEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId]);
+
+  return null;
+}
+
 function Results({ palette }: { palette: Palette }) {
-  const { activeId, pending } = palette;
+  const { pending } = palette;
   const slow = useHeldFor(pending, FLIP_HOLD_MS);
   const status = statusText(palette, slow);
   // Recent tickets never stand in for results (useTicketSearch), but their copies hold while the
   // first results are on the way, so the rows that stay glide instead of blinking out and in.
   const hold = pending && palette.items.length === 0 && !slow;
-  // jsdom has no scrollIntoView.
-  useEffect(() => {
-    if (activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
-  }, [activeId]);
 
   return (
     <FlipFrame className={styles.results} watch={[palette.sections, status?.kind]} hold={hold}>
-      <div id={LIST_ID} role="listbox" aria-label="Results">
+      <div id={LIST_ID} role="listbox" aria-label="Results" className={styles.listbox}>
         {palette.sections.map((section) => (
           <div key={section.label} role="group" aria-label={section.label}>
             <div
@@ -76,7 +88,7 @@ function Results({ palette }: { palette: Palette }) {
                 <SearchOption
                   key={item.id}
                   item={item}
-                  active={item.id === activeId}
+                  active={item.id === palette.activeId}
                   terms={palette.terms}
                   onHover={() => palette.highlightItem(item)}
                   onOpen={() => palette.open(item)}
@@ -87,6 +99,7 @@ function Results({ palette }: { palette: Palette }) {
         ))}
       </div>
       <StatusLine palette={palette} status={status} />
+      <ScrollToActive activeId={palette.activeId} />
     </FlipFrame>
   );
 }

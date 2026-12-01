@@ -18,6 +18,8 @@ interface Sample {
   opacity: number;
   card: number | null;
   ghosts: number;
+  // Whether its copy, if it has one, draws over everything rather than inside the card.
+  copyOnTop: boolean | null;
 }
 
 type Samples = Record<string, Sample[]>;
@@ -56,6 +58,9 @@ async function sample(page: Page, keys: string[], ms: number): Promise<() => Pro
             opacity: shown ? Number(getComputedStyle(shown).opacity) : 0,
             card: card ? card.getBoundingClientRect().height : null,
             ghosts: ghosts.length,
+            copyOnTop: ghost
+              ? !ghost.closest('[data-flip-box]') && getComputedStyle(ghost).zIndex !== 'auto'
+              : null,
           });
         }
       };
@@ -221,6 +226,38 @@ test.describe('search results move instead of jumping', () => {
     await expect(layer.getByRole('list', { name: 'Recent' }).getByRole('button')).toHaveCount(6);
   });
 
+  test('phone, reduced motion: rows fade instead of sliding, gone ones where they were', async ({
+    page,
+  }, info) => {
+    test.skip(!isPhone(info.project.name), 'The search layer is the phone’s');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { layer, field } = await openPhoneSearch(page);
+    const twoFrom = await topOf(row(layer, 'MOB-2'));
+
+    const samples = await sample(page, ['MOB-2', 'MOB-6'], 500);
+    await field.fill('search');
+    const seen = await samples();
+    await settled(layer);
+    const twoTo = await topOf(row(layer, 'MOB-2'));
+
+    // MOB-2 is never drawn between its places: it fades in where it lands.
+    for (const top of tops(seen['MOB-2']!)) {
+      expect(Math.min(Math.abs(top - twoFrom), Math.abs(top - twoTo))).toBeLessThan(0.5);
+    }
+
+    const landing = seen['MOB-2']!.filter(
+      (one) => one.top !== null && Math.abs(one.top - twoTo) < 0.5,
+    );
+    expect(landing.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    expectNoPop(seen['MOB-2']!);
+
+    // MOB-6 fades out where it was, its copy over everything, so no row or card edge hides it.
+    const going = seen['MOB-6']!.filter((one) => one.copyOnTop !== null);
+    expect(going.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    expect(going.every((one) => one.copyOnTop)).toBe(true);
+    expectNoPop(seen['MOB-6']!);
+  });
+
   test('desktop: the palette’s kept options glide as results arrive', async ({ page }, info) => {
     test.skip(isPhone(info.project.name), 'The palette opens with the keyboard on desktops');
     await page.goto('/p/MOB');
@@ -247,5 +284,42 @@ test.describe('search results move instead of jumping', () => {
     expect(moves.filter((top) => Math.abs(top - twoTo) > 2).length).toBeGreaterThan(4);
     expectNoPop(seen['MOB-2']!);
     await expect(palette.locator('[data-flip-ghost]')).toHaveCount(0);
+  });
+
+  test('desktop: typing after the arrows scrolled the palette moves its options without a jump', async ({
+    page,
+    api,
+  }, info) => {
+    test.skip(isPhone(info.project.name), 'The palette opens with the keyboard on desktops');
+    await seedProject(
+      api,
+      'Website',
+      'WEB',
+      Array.from({ length: 16 }, (_, i) => ({ title: `Search item ${i + 1}` })),
+    );
+    await page.goto('/p/WEB');
+    await expect(page.getByRole('button', { name: 'Search' })).toContainText(/⌘K|Ctrl K/);
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Search' });
+    const option = palette.getByRole('option', { name: /^WEB-3(?!\d)/ });
+    await expect(option).toBeAttached();
+    for (let i = 0; i < 18; i++) await page.keyboard.press('ArrowDown');
+    await expect(option).toBeInViewport();
+    await settled(palette);
+    const scroller = palette.locator('[role="listbox"]').locator('xpath=..');
+    expect(await scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+
+    const samples = await sample(page, ['WEB-3'], 1200);
+    await palette.getByRole('combobox').fill('item');
+    await expect(palette.getByRole('group', { name: 'Tickets' }).getByRole('option')).toHaveCount(
+      16,
+    );
+    const seen = await samples();
+    await settled(palette);
+
+    const moves = tops(seen['WEB-3']!);
+    for (let i = 1; i < moves.length; i++) {
+      expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(80);
+    }
   });
 });

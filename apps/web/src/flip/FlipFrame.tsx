@@ -6,8 +6,8 @@ import { canAnimate } from './flipPlay';
 import { snapshotFrame, type FlipSnapshot } from './flipRead';
 import { flipFrame } from './flipRun';
 
-// Where a frame's or a box's leaving elements fade out. A box (`data-flip-box`) renders one as its
-// first child, under its rows.
+// A box (`data-flip-box`) renders one first, so its rows draw over the copies fading out in it and
+// its overflow clips them to its corners.
 export function FlipGhosts() {
   return <div className={styles.ghosts} data-flip-ghosts="" aria-hidden="true" inert />;
 }
@@ -39,6 +39,7 @@ export class FlipFrame extends Component<FlipFrameProps> {
     const frame = this.frame;
     const { watch, hold } = this.props;
     if (!frame || !canAnimate(frame)) return null;
+
     if (!changed(last.watch, watch) && last.hold === hold) return null;
 
     return snapshotFrame(frame);
