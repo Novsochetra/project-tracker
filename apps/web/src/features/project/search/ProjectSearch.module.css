@@ -87,17 +87,22 @@ label.field {
   text-transform: uppercase;
 }
 
+/* Positioned, so it draws over the label and message fading out behind it, and it clips its
+   rows' copies and its own resize to its corners (PT-301). */
 .card {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  position: relative;
   border-radius: var(--radius-group);
   background: var(--grouped-surface);
   overflow: hidden;
 }
 
-.card li + li .row {
-  border-top: 1px solid var(--line);
+/* Over the copies fading out in the card. Every row draws its line, and the card clips the first
+   one's: a row that becomes or stops being the first never gains or loses a line at once. */
+.list {
+  position: relative;
+  margin: -1px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .row {
@@ -109,7 +114,9 @@ label.field {
   min-height: var(--touch-target);
   padding: var(--space-3) var(--space-4);
   border: 0;
-  background: transparent;
+  border-top: 1px solid var(--line);
+  /* Opaque, so a row gliding over a leaving one's copy covers it. */
+  background: var(--grouped-surface);
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--size-body);

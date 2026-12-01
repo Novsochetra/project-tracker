@@ -11,6 +11,7 @@ import { StatusGlyph } from '../../../components';
 import { DURATION } from '../../../design/motion';
 import { prefersReducedMotionNow } from '../../../lib/media';
 import { SearchField } from '../../../components/SearchField';
+import { FlipFrame, FlipGhosts } from '../../../flip';
 import { useKeyboardInset } from '../../../gestures/useKeyboardInset';
 import { useNavigation, useScreen } from '../../../navigation';
 import { useScrollEdge } from '../../../overlays/useScrollEdge';
@@ -29,7 +30,7 @@ interface ResultRowProps {
 
 function ResultRow({ ticket, status, onOpen }: ResultRowProps) {
   return (
-    <li>
+    <li data-flip={`ticket:${ticket.id}`}>
       <button type="button" className={styles.row} onClick={onOpen}>
         <span className={styles.glyph}>
           {status && (
@@ -122,11 +123,21 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
           Cancel
         </button>
       </div>
-      <div ref={resultsRef} className={styles.results}>
+      <FlipFrame frameRef={resultsRef} className={styles.results} watch={[results, empty]}>
         {results.tickets.length > 0 && (
-          <>
-            <h2 className={styles.sectionLabel}>{results.label}</h2>
-            <ul className={styles.card} aria-label={results.label}>
+          <h2
+            key={results.label}
+            data-flip={`label:${results.label}`}
+            className={styles.sectionLabel}
+          >
+            {results.label}
+          </h2>
+        )}
+        {/* Always there, so it grows from nothing and shrinks away with its rows (PT-301). */}
+        <div className={styles.card} data-flip="card" data-flip-box="">
+          <FlipGhosts />
+          {results.tickets.length > 0 && (
+            <ul className={styles.list} aria-label={results.label}>
               {results.tickets.map((ticket) => (
                 <ResultRow
                   key={ticket.id}
@@ -136,13 +147,17 @@ function SearchLayer({ board, search, inputRef }: ProjectSearchProps) {
                 />
               ))}
             </ul>
-          </>
-        )}
+          )}
+        </div>
         {/* Always there and never display: none, so a screen reader hears the text arrive. */}
         <p role="status" className={styles.statusLine}>
-          {empty && <span className={styles.empty}>{empty}</span>}
+          {empty && (
+            <span data-flip="empty" className={styles.empty}>
+              {empty}
+            </span>
+          )}
         </p>
-      </div>
+      </FlipFrame>
     </div>
   );
 }
