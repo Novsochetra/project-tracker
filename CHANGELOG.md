@@ -2,6 +2,11 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.4.3 (2026-12-01)
+
+- Search results move as you type instead of jumping: rows that stay slide to their new place, the results card grows and shrinks with them, new rows fade in and gone ones fade out where they were, with no flicker however fast you type. On a phone's search screen and in the Command-K search; with Reduce Motion on, rows fade instead of sliding (PT-301)
+- The Command-K search no longer empties to "Searching…" on your first keystroke: the list stays until the results arrive, and "Searching…" shows only if they take longer than half a second (PT-301)
+
 ## v2.4.2 (2026-11-30)
 
 - On a phone, tapping the search at the bottom opens a search screen of its own, as in iOS apps: the field sits at the top with Cancel, and the results scroll right down to the keyboard. Before, the field rode up with the keyboard, jumped after it and left the list unscrollable. Your most recently changed tickets show before you type; tapping one opens it, and going back returns to your search (PT-300)
