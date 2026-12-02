@@ -41,18 +41,40 @@ function renderBar() {
 // PT-303: the phone's nav bar is no slab; round raised buttons float over the screen, as on the
 // owner's arcade.
 describe('the phone nav bar’s look', () => {
-  it('has no slab, line or glass: the page color fades out at its lower edge', () => {
+  it('has no slab or line: a see-through tint of the page thins out to nothing at its lower edge', () => {
     const style = phoneStyle(renderBar().bar, BAR);
     expect(style.has('border-bottom')).toBe(false);
     expect(style.has('backdrop-filter')).toBe(false);
-    expect(style.has('-webkit-backdrop-filter')).toBe(false);
 
     expect(pixels(style.get('--fade'))).toBeGreaterThan(0);
-    const background = style.get('background') ?? '';
-    expect(
-      background.startsWith(`linear-gradient(to bottom, ${tokenValue('--page')} calc(100% - `),
-    ).toBe(true);
+    const background = (style.get('background') ?? '')
+      .replace(/\s+/g, ' ')
+      .replace(/\( /g, '(')
+      .replace(/ \)/g, ')');
+    const page = tokenValue('--page');
+    expect(background.startsWith('linear-gradient(to bottom,')).toBe(true);
     expect(background.endsWith(', transparent)')).toBe(true);
+    // PT-305: an opaque page color cut what scrolled under it off at a hard line.
+    expect(background).not.toContain(`${page} calc(`);
+    expect(background).toMatch(new RegExp(`color-mix\\(in srgb, ${page} \\d+%, transparent\\)`));
+  });
+
+  // PT-305: the owner's arcade frosts what scrolls under its bar; ours faded it to the page color.
+  it('frosts what scrolls under it, more toward the status bar', () => {
+    const soft = phoneRule(BAR, '.bar::before');
+    const strong = phoneRule(BAR, '.bar::after');
+    const blur = (filter: string | undefined) =>
+      pixels(/blur\(([\d.]+)px\)/.exec(filter ?? '')?.[1]);
+
+    for (const layer of [soft, strong]) {
+      expect(layer.get('backdrop-filter')).toBe(layer.get('-webkit-backdrop-filter'));
+      expect(layer.get('mask-image')).toBe(layer.get('-webkit-mask-image'));
+      expect(layer.get('mask-image')).toMatch(/^linear-gradient\(to bottom, .+, transparent\)$/);
+    }
+
+    expect(blur(soft.get('backdrop-filter'))).toBeGreaterThan(0);
+    expect(blur(strong.get('backdrop-filter'))).toBeGreaterThan(blur(soft.get('backdrop-filter')));
+    expect(strong.get('mask-image')).toContain('env(safe-area-inset-top');
   });
 
   it('is exactly as tall as the place sticky headers stop under it', () => {
