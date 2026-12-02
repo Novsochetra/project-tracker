@@ -2,6 +2,10 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.5.2 (2026-12-02)
+
+- On a phone the frost under the nav bar is lighter, so more of what scrolls under it shows through (PT-305)
+
 ## v2.5.1 (2026-12-02)
 
 - On a phone, what scrolls under the nav bar now frosts toward the status bar instead of being cut off at a hard line under the title (PT-305)
