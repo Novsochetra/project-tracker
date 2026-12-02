@@ -13,6 +13,8 @@ export const SIDEBAR_STORAGE_KEY = 'tracker.sidebar';
 // storage each time, a part that rendered later than another saw a newer write of another tab,
 // and the sidebar was hidden with no button left to show it (PT-304's review).
 let setting: SidebarSetting | null = null;
+// Storage refused the last write, so memory holds what storage doesn't.
+let unsaved = false;
 // The width under a drag: shown at once, saved when the drag ends.
 let dragged: number | null = null;
 const listeners = new Set<() => void>();
@@ -35,8 +37,9 @@ function save(next: SidebarSetting): void {
   setting = next;
   try {
     window.localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(next));
+    unsaved = false;
   } catch {
-    // Kept for this visit only.
+    unsaved = true;
   }
 
   tell();
@@ -72,8 +75,14 @@ export function setSidebarHidden(hidden: boolean): void {
   save({ ...current(), hidden });
 }
 
+// While nothing shows the sidebar (a phone-sized window, the sign-in screen) nothing listens, so
+// the first part back reads storage again for what another tab saved meanwhile.
 function subscribe(listener: () => void): () => void {
-  if (listeners.size === 0) window.addEventListener('storage', followOtherTab);
+  if (listeners.size === 0) {
+    window.addEventListener('storage', followOtherTab);
+    if (!unsaved) setting = null;
+  }
+
   listeners.add(listener);
 
   return () => {

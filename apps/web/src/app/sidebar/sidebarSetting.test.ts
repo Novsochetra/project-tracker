@@ -122,6 +122,29 @@ describe('sidebar setting', () => {
     expect(removed).toHaveBeenCalledWith('storage', expect.any(Function));
   });
 
+  // PT-304's second review: while nothing showed the sidebar nothing listened, and the first part
+  // back showed the setting from before, which its next save wrote over the other tab's.
+  it('reads what another tab saved while nothing here showed the sidebar', () => {
+    renderHook(() => useSidebarWidth()).unmount();
+    localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify({ width: 300, hidden: true }));
+
+    const hidden = renderHook(() => useSidebarHidden());
+    expect(hidden.result.current).toBe(true);
+
+    setSidebarWidth(260);
+    expect(stored()).toEqual({ width: 260, hidden: true });
+  });
+
+  it('keeps a choice storage refused through a time nothing showed the sidebar', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    setSidebarWidth(330);
+
+    const width = renderHook(() => useSidebarWidth());
+    expect(width.result.current).toBe(330);
+  });
+
   it('ends a drag when the sidebar is hidden under it', () => {
     setSidebarWidth(300);
     dragSidebarWidth(380);

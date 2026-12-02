@@ -26,8 +26,12 @@ function renderResizer() {
   return { ...view, handle: screen.getByRole('separator', { name: 'Resize sidebar' }) };
 }
 
+// The width CSS's vw goes by, which jsdom leaves at 0.
+const setWindowWidth = (width: number) =>
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width);
+
 function resizeWindow(width: number): void {
-  vi.stubGlobal('innerWidth', width);
+  setWindowWidth(width);
   fireEvent(window, new Event('resize'));
 }
 
@@ -42,13 +46,13 @@ const release = (handle: Element, clientX: number) =>
 // It has no pointer capture either.
 beforeEach(() => {
   Element.prototype.setPointerCapture = capture;
-  vi.stubGlobal('innerWidth', 1280);
+  setWindowWidth(1280);
 });
 
 afterEach(() => {
   Reflect.deleteProperty(Element.prototype, 'setPointerCapture');
   capture.mockClear();
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   setSidebarWidth(SIDEBAR_WIDTH.initial);
   setSidebarHidden(false);
   localStorage.clear();
@@ -122,12 +126,31 @@ describe('the sidebar’s resize handle', () => {
 
   it('saves nothing for a press that never moves, such as each half of a double click', () => {
     setSidebarWidth(300);
-    localStorage.clear();
+    const save = vi.spyOn(Storage.prototype, 'setItem');
     const { handle } = renderResizer();
     press(handle);
     release(handle, 0);
-    expect(stored()).toBeNull();
+    expect(save).not.toHaveBeenCalled();
     expect(sidebarWidth()).toBe(300);
+  });
+
+  // PT-304's second review: a second finger's press took the drag over, and its release, which
+  // never moved, ended it with the first finger's width shown and unsaved.
+  it('keeps following the first finger when a second one presses and lifts', () => {
+    const { handle } = renderResizer();
+    press(handle);
+    move(handle, 300);
+    press(handle, { pointerId: 2, clientX: 300 });
+    fireEvent.pointerUp(handle, { pointerId: 2, clientX: 300 });
+    fireEvent.pointerCancel(handle, { pointerId: 2 });
+    fireEvent.lostPointerCapture(handle, { pointerId: 2 });
+
+    move(handle, 320);
+    expect(handle).toHaveAttribute('aria-valuenow', '320');
+
+    release(handle, 330);
+    expect(handle).not.toHaveAttribute('data-dragging');
+    expect(stored()).toEqual({ width: 330, hidden: false });
   });
 
   it.each([
@@ -235,7 +258,7 @@ describe('the sidebar’s resize handle', () => {
 describe('the handle in a window too small for the saved width', () => {
   beforeEach(() => {
     setSidebarWidth(420);
-    vi.stubGlobal('innerWidth', 900);
+    setWindowWidth(900);
   });
 
   it('says the width on screen and the most this window allows', () => {

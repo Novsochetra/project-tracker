@@ -26,10 +26,12 @@ function subscribeToWindowWidth(onChange: () => void): () => void {
   return () => window.removeEventListener('resize', onChange);
 }
 
+// The width CSS's vw goes by. window.innerWidth shrinks under a pinch zoom on iOS, which would
+// narrow a zoomed iPad's sidebar on the next drag.
 const useWindowWidth = (): number =>
   useSyncExternalStore(
     subscribeToWindowWidth,
-    () => window.innerWidth,
+    () => document.documentElement.clientWidth,
     () => 0,
   );
 
@@ -59,8 +61,9 @@ export function useSidebarResize() {
 
   const handlers = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
-      // Control-click is the Mac's right click: its menu would take the release.
-      if (event.button !== 0 || event.ctrlKey) return;
+      // Control-click is the Mac's right click: its menu would take the release. A second finger
+      // must not take over a drag either: its release would leave the first one stuck.
+      if (event.button !== 0 || event.ctrlKey || grab.current) return;
 
       // Or the drag would select the text it passes over.
       event.preventDefault();
@@ -100,11 +103,13 @@ export function useSidebarResize() {
       if (held.moved) setSidebarWidth(widthUnder(event, held.offset));
     },
 
-    onPointerCancel: drop,
+    onPointerCancel: (event: PointerEvent<HTMLElement>) => {
+      if (grab.current?.pointerId === event.pointerId) drop();
+    },
 
     // After a release this finds no grab; with one, the system took the pointer away.
-    onLostPointerCapture: () => {
-      if (grab.current) drop();
+    onLostPointerCapture: (event: PointerEvent<HTMLElement>) => {
+      if (grab.current?.pointerId === event.pointerId) drop();
     },
 
     onDoubleClick: () => setSidebarWidth(SIDEBAR_WIDTH.initial),
