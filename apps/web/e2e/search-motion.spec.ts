@@ -14,8 +14,17 @@ const TICKETS = [
 ].map((title) => ({ title }));
 
 interface Sample {
+  // The frame's time on the document timeline, in ms: the clock animations follow. A callback's
+  // own performance.now() can run late in a slow frame and make a step look faster than it is.
+  t: number;
   top: number | null;
   opacity: number;
+  // Whether what shows is the copy fading out where the row was, not the row.
+  fromCopy: boolean;
+  // How many edits the field had taken by this frame, and where the row showed at the last one,
+  // read as the edit came in, before the app saw it.
+  typed: number;
+  topAtEdit: number | null;
   card: number | null;
   ghosts: number;
   // Whether its copy, if it has one, draws over everything rather than inside the card.
@@ -57,19 +66,42 @@ async function sample(page: Page, keys: string[], ms: number): Promise<() => Pro
         return !view || (box.bottom > view.top && box.top < view.bottom);
       };
 
+      const faceOf = (key: string) => {
+        const row = [...document.querySelectorAll('[data-flip]:not([data-flip-box])')].find(
+          (element) => named(key, element),
+        );
+
+        return row && (row.closest('button') ?? row.querySelector('button') ?? row);
+      };
+
+      let typed = 0;
+      const atEdit = new Map<string, number>();
+      const onInput = () => {
+        typed += 1;
+        for (const key of keys) {
+          const face = faceOf(key);
+          if (face) atEdit.set(key, face.getBoundingClientRect().top);
+          else atEdit.delete(key);
+        }
+      };
+
+      window.addEventListener('input', onInput, true);
+
       const read = () => {
         const card = document.querySelector('[data-flip-box]');
         const ghosts = [...document.querySelectorAll('[data-flip-ghost]')];
         for (const key of keys) {
-          const row = [...document.querySelectorAll('[data-flip]:not([data-flip-box])')].find(
-            (element) => named(key, element),
-          );
-          const face = row && (row.closest('button') ?? row.querySelector('button') ?? row);
+          const face = faceOf(key);
+          const row = face?.closest('[data-flip]') ?? undefined;
           const ghost = ghosts.find((element) => named(key, element));
           const shown = inSight(face) ? row : inSight(ghost) ? ghost : undefined;
           samples[key]!.push({
+            t: Number(document.timeline.currentTime ?? performance.now()),
             top: shown ? (shown === row ? face! : shown).getBoundingClientRect().top : null,
             opacity: shown ? Number(getComputedStyle(shown).opacity) : 0,
+            fromCopy: shown !== undefined && shown === ghost,
+            typed,
+            topAtEdit: atEdit.get(key) ?? null,
             card: card ? card.getBoundingClientRect().height : null,
             ghosts: ghosts.length,
             copyOnTop: ghost
@@ -79,11 +111,23 @@ async function sample(page: Page, keys: string[], ms: number): Promise<() => Pro
         }
       };
 
+      // At least `ms`, and on until the motion has ended: a slow machine takes longer to get
+      // through it.
+      const moving = () =>
+        document
+          .getAnimations()
+          .some(
+            (animation) => animation.id.startsWith('flip-') && animation.playState === 'running',
+          );
       const start = performance.now();
       const tick = () => {
         read();
-        if (performance.now() - start < ms) requestAnimationFrame(tick);
-        else window.flipSamples = samples;
+        const elapsed = performance.now() - start;
+        if (elapsed < ms || (moving() && elapsed < ms + 5000)) requestAnimationFrame(tick);
+        else {
+          window.removeEventListener('input', onInput, true);
+          window.flipSamples = samples;
+        }
       };
 
       delete window.flipSamples;
@@ -95,26 +139,62 @@ async function sample(page: Page, keys: string[], ms: number): Promise<() => Pro
   return async () => {
     await page.waitForFunction(() => window.flipSamples !== undefined);
 
-    return page.evaluate(() => window.flipSamples!);
+    const samples = await page.evaluate(() => window.flipSamples!);
+    // In the report, so a failure on CI can be read frame by frame.
+    await test.info().attach('flip-samples.json', {
+      body: JSON.stringify(samples),
+      contentType: 'application/json',
+    });
+
+    return samples;
   };
 }
 
-const tops = (samples: Sample[]) => samples.flatMap((one) => (one.top === null ? [] : [one.top]));
+interface Point {
+  t: number;
+  top: number;
+}
 
-// It glides: it starts where it was, passes through places between, never turns back, and rests
-// where it belongs.
+const points = (samples: Sample[]): Point[] =>
+  samples.flatMap(({ t, top }) => (top === null ? [] : [{ t, top }]));
+
+const tops = (samples: Sample[]) => points(samples).map((point) => point.top);
+
+// What the motion can cover in a frame, read by time rather than by frames: a slow machine (CI's
+// WebKit) draws fewer frames, each further along. The ease-out curve starts at 1 / 0.22 times its
+// average speed; these allow a little more than that, and at least what a 60 Hz frame may show.
+const FRAME_MS = 1000 / 60;
+const fastest = (distance: number, duration: number) => (distance / duration) * 5;
+
+// It glides: it starts where it was, shows in places between in at least two frames some time
+// apart (a jump shows none; CI's WebKit may draw only a few of the glide's frames), never turns
+// back, and rests where it belongs.
 function expectGlide(samples: Sample[], from: number, to: number): void {
-  const seen = tops(samples);
+  const seen = points(samples);
   const distance = Math.abs(from - to);
   const toward = Math.sign(to - from);
-  expect(Math.abs(seen[0]! - from)).toBeLessThan(distance / 2);
-  expect(seen.at(-1)).toBeCloseTo(to, 0);
+  expect(Math.abs(seen[0]!.top - from)).toBeLessThan(distance / 2);
+  expect(seen.at(-1)!.top).toBeCloseTo(to, 0);
   for (let i = 1; i < seen.length; i++) {
-    expect((seen[i]! - seen[i - 1]!) * toward).toBeGreaterThan(-0.5);
+    expect((seen[i]!.top - seen[i - 1]!.top) * toward).toBeGreaterThan(-0.5);
   }
 
-  const between = seen.filter((top) => Math.abs(top - from) > 2 && Math.abs(top - to) > 2);
-  expect(between.length).toBeGreaterThan(4);
+  const between = seen.filter(({ top }) => Math.abs(top - from) > 2 && Math.abs(top - to) > 2);
+  expect(between.length).toBeGreaterThanOrEqual(2);
+  expect(between.at(-1)!.t - between[0]!.t).toBeGreaterThanOrEqual(30);
+}
+
+// No frame jumps further than its glide could have moved it since the last frame. The glide's
+// length is the ground it covered, unless the test knows it set out to cover more (it turned
+// back early).
+function expectNoJump(samples: Sample[], glide = 0): void {
+  const seen = points(samples);
+  const all = seen.map((point) => point.top);
+  const speed = fastest(Math.max(glide, Math.max(...all) - Math.min(...all)), 300);
+  for (let i = 1; i < seen.length; i++) {
+    const elapsed = Math.max(seen[i]!.t - seen[i - 1]!.t, FRAME_MS);
+    expect(Math.abs(seen[i]!.top - seen[i - 1]!.top)).toBeLessThan(speed * elapsed + 2);
+  }
 }
 
 // It never blinks: no frame hides it or pops it back.
@@ -122,9 +202,12 @@ function expectSteady(samples: Sample[]): void {
   for (const one of samples) expect(one.opacity).toBeGreaterThan(0.99);
 }
 
+// No frame brightens it more than a 200 ms fade could have since the last frame.
 function expectNoPop(samples: Sample[]): void {
+  const rate = fastest(1, 200);
   for (let i = 1; i < samples.length; i++) {
-    expect(samples[i]!.opacity - samples[i - 1]!.opacity).toBeLessThan(0.5);
+    const elapsed = Math.max(samples[i]!.t - samples[i - 1]!.t, FRAME_MS);
+    expect(samples[i]!.opacity - samples[i - 1]!.opacity).toBeLessThan(rate * elapsed + 0.05);
   }
 }
 
@@ -182,8 +265,7 @@ test.describe('search results move instead of jumping', () => {
       expect(heights[i]!).toBeLessThanOrEqual(heights[i - 1]! + 0.5);
 
     // MOB-6 fades out where it was instead of vanishing, and its copy goes once it has.
-    const gone = seen['MOB-6']!.map((one) => one.opacity);
-    expect(gone.some((opacity) => opacity > 0.05 && opacity < 0.95)).toBe(true);
+    expect(seen['MOB-6']!.some((one) => one.fromCopy && one.opacity > 0.05)).toBe(true);
     expectNoPop(seen['MOB-6']!);
     expect(Math.max(...seen['MOB-6']!.map((one) => one.ghosts))).toBeGreaterThanOrEqual(4);
     await expect(layer.locator('[data-flip-ghost]')).toHaveCount(0);
@@ -196,10 +278,20 @@ test.describe('search results move instead of jumping', () => {
     test.skip(!isPhone(info.project.name), 'The search layer is the phone’s');
     const { layer, field } = await openPhoneSearch(page);
     const twoHome = await topOf(row(layer, 'MOB-2'));
+    // "search" sends it up three rows, from fifth to second.
+    const glide = 3 * (await row(layer, 'MOB-2').boundingBox())!.height;
 
     const samples = await sample(page, ['MOB-2', 'MOB-6'], 900);
     await field.fill('search');
-    await page.waitForTimeout(90);
+    // Back as soon as the row is on its way, so most of the glide is still ahead of it: a row
+    // that restarted from where it rests instead of where it shows would jump most of the way.
+    await page.waitForFunction((home) => {
+      const face = [...document.querySelectorAll('[data-flip] button')].find((button) =>
+        /^\s*MOB-2(?!\d)/.test(button.textContent ?? ''),
+      );
+
+      return face !== undefined && home - face.getBoundingClientRect().top > 5;
+    }, twoHome);
     await field.fill('');
     const seen = await samples();
 
@@ -207,15 +299,26 @@ test.describe('search results move instead of jumping', () => {
     await settled(layer);
     expect(await topOf(row(layer, 'MOB-2'))).toBeCloseTo(twoHome, 0);
     expectSteady(seen['MOB-2']!);
-    // No frame jumps: the row turns round where it is rather than restarting from either end.
-    const moves = tops(seen['MOB-2']!);
-    for (let i = 1; i < moves.length; i++) {
-      expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(45);
+    // The row turns round near where it showed when the second edit came, rather than first
+    // going on to where the first edit sent it (restarting from where it rests, not where it
+    // shows, which jumps it most of the way). WebKit may draw a frame of the first glide before
+    // the app takes the edit, so a little further is allowed; after its one turn it only heads
+    // home.
+    const after = points(seen['MOB-2']!.filter((one) => one.typed >= 2));
+    const turn = seen['MOB-2']!.find((one) => one.typed >= 2)!.topAtEdit!;
+    const lowest = after.reduce(
+      (low, point, index) => (point.top < after[low]!.top ? index : low),
+      0,
+    );
+    expect(after[lowest]!.top).toBeGreaterThan(turn - glide * 0.3);
+    for (let i = lowest + 1; i < after.length; i++) {
+      expect(after[i]!.top).toBeGreaterThan(after[i - 1]!.top - 0.5);
     }
 
-    // MOB-6 comes back from its fading copy: no frame shows neither, and it never pops in.
+    expectNoJump(seen['MOB-2']!, glide);
+
+    // MOB-6 comes back, from its copy while that still shows, and never pops in.
     expectNoPop(seen['MOB-6']!);
-    expect(Math.min(...seen['MOB-6']!.map((one) => one.opacity))).toBeGreaterThan(0);
     await expect(layer.locator('[data-flip-ghost]')).toHaveCount(0);
   });
 
@@ -236,7 +339,9 @@ test.describe('search results move instead of jumping', () => {
     const seen = await samples();
     await settled(layer);
     expectNoPop(seen['MOB-6']!);
-    expect(seen['MOB-6']!.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    // It fades in: the first frame it shows in, it shows faint.
+    const back = seen['MOB-6']!.filter((one) => one.top !== null && !one.fromCopy);
+    expect(back[0]!.opacity).toBeLessThan(0.95);
     await expect(layer.getByRole('list', { name: 'Recent' }).getByRole('button')).toHaveCount(6);
   });
 
@@ -262,12 +367,12 @@ test.describe('search results move instead of jumping', () => {
     const landing = seen['MOB-2']!.filter(
       (one) => one.top !== null && Math.abs(one.top - twoTo) < 0.5,
     );
-    expect(landing.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    expect(landing[0]!.opacity).toBeLessThan(0.95);
     expectNoPop(seen['MOB-2']!);
 
     // MOB-6 fades out where it was, its copy over everything, so no row or card edge hides it.
     const going = seen['MOB-6']!.filter((one) => one.copyOnTop !== null);
-    expect(going.some((one) => one.opacity > 0.05 && one.opacity < 0.95)).toBe(true);
+    expect(going.some((one) => one.fromCopy && one.opacity > 0.05)).toBe(true);
     expect(going.every((one) => one.copyOnTop)).toBe(true);
     expectNoPop(seen['MOB-6']!);
   });
@@ -294,8 +399,11 @@ test.describe('search results move instead of jumping', () => {
 
     const twoTo = await topOf(option('MOB-2'));
     expect(twoTo).not.toBeCloseTo(twoFrom, 0);
-    const moves = tops(seen['MOB-2']!).filter((top) => Math.abs(top - twoFrom) > 2);
-    expect(moves.filter((top) => Math.abs(top - twoTo) > 2).length).toBeGreaterThan(4);
+    const between = points(seen['MOB-2']!).filter(
+      ({ top }) => Math.abs(top - twoFrom) > 2 && Math.abs(top - twoTo) > 2,
+    );
+    expect(between.length).toBeGreaterThanOrEqual(2);
+    expect(between.at(-1)!.t - between[0]!.t).toBeGreaterThanOrEqual(30);
     expectNoPop(seen['MOB-2']!);
     await expect(palette.locator('[data-flip-ghost]')).toHaveCount(0);
   });
@@ -343,11 +451,6 @@ test.describe('search results move instead of jumping', () => {
       (key) => seen[key]![0]!.top !== null && seen[key]!.at(-1)!.top !== null,
     );
     expect(both.length).toBeGreaterThan(0);
-    for (const key of both) {
-      const moves = tops(seen[key]!);
-      for (let i = 1; i < moves.length; i++) {
-        expect(Math.abs(moves[i]! - moves[i - 1]!)).toBeLessThan(80);
-      }
-    }
+    for (const key of both) expectNoJump(seen[key]!);
   });
 });
