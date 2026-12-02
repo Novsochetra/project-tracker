@@ -23,9 +23,8 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
   28px phone sheets with a grabber. An inner radius is the outer one minus the padding.
 - Glass (`--bar-bg`, `--glass-filter`) only for bars that float over content. The phone's nav bar
   has no slab: a thin page tint over a blur that tapers off (`--edge-blur-*`) frosts what scrolls
-  under it. A phone's nav bar
-  buttons (back, search, •••) are 44px circles in the card color under a soft shadow
-  (`NavBarButton`); back shows only its chevron.
+  under it. A phone's nav bar buttons (back, search, •••) are 44px circles in the card color under
+  a soft shadow (`NavBarButton`); back shows only its chevron.
 - Shadows are soft and large, never a hard dark edge.
 - Light and dark: the app follows the system's appearance, and Account → Appearance (System /
   Light / Dark) overrides it. Every color token has a dark value (`:root[data-appearance='dark']`),
