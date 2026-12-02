@@ -15,10 +15,10 @@ import { phoneRule, phoneStyle, pixels } from './phoneCss';
 const SCREEN = 'features/ticket/TicketScreen.module.css';
 const BUTTON = 'components/Button/Button.module.css';
 const WIDTHS = [320, 360, 375];
-// The labels in the bar's 15px semibold Nunito, measured in Chromium.
+// The labels in the bar's 15px semibold Figtree, measured in Chromium.
 const LABEL_WIDTH: Record<string, number> = {
-  Comment: 66.3,
-  'Move to Done': 95.2,
+  Comment: 68.1,
+  'Move to Done': 95,
 };
 const ICON = 20;
 const BORDERS = 2;

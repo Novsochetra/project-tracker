@@ -18,20 +18,20 @@ const shippedFamily = (fontPackage: string): string | undefined =>
   )?.[1];
 
 describe('the app’s typeface', () => {
-  it('is Nunito first, with the system’s fonts behind it while it loads', () => {
+  it('is Figtree first, with the system’s fonts behind it while it loads', () => {
     const [first, ...fallbacks] = families('--font-sans');
 
-    expect(first).toBe('Nunito Variable');
+    expect(first).toBe('Figtree Variable');
     expect(fallbacks).toContain('-apple-system');
     expect(fallbacks.at(-1)).toBe('sans-serif');
   });
 
   it('ships the fonts its tokens name, so they never depend on what a device has', () => {
-    for (const fontPackage of ['@fontsource-variable/nunito', '@fontsource-variable/geist-mono']) {
+    for (const fontPackage of ['@fontsource-variable/figtree', '@fontsource-variable/geist-mono']) {
       expect(ENTRY).toContain(`import '${fontPackage}';`);
     }
 
-    expect(shippedFamily('@fontsource-variable/nunito')).toBe(families('--font-sans')[0]);
+    expect(shippedFamily('@fontsource-variable/figtree')).toBe(families('--font-sans')[0]);
     expect(families('--font-mono')).toContain(shippedFamily('@fontsource-variable/geist-mono'));
   });
 });

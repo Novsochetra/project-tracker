@@ -13,7 +13,7 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
 
 ## Look
 
-- Type is Nunito (`--font-sans`), which the app ships; the system font shows only until it has
+- Type is Figtree (`--font-sans`), which the app ships; the system font shows only until it has
   loaded. Phone sizes follow iOS: 34px bold large title, 17px semibold bar titles, 16px+ in fields
   so iOS never zooms.
 - Colors are Apple's system grays and indigo tint. Text keeps WCAG AA (4.5:1), icons and lines that

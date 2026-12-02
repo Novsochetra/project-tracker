@@ -82,10 +82,10 @@
   --toast-text: var(--text-inverse);
   --toast-hover: var(--ink-hover);
 
-  /* Nunito, which the app ships, on every system (docs/ui-guidelines.md); the system's own font
-     shows until it has loaded. */
+  /* Figtree, which the app ships, on every system (docs/ui-guidelines.md); the system's own font
+     shows until it has loaded, and for the scripts Figtree lacks. */
   --font-sans:
-    'Nunito Variable', 'Nunito', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui,
+    'Figtree Variable', 'Figtree', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', system-ui,
     sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'Geist Mono Variable', 'Geist Mono', monospace;
   --text-large-title: 700 34px/1.2 var(--font-sans);

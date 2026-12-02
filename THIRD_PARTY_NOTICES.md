@@ -4,7 +4,7 @@ The tracker's own code is under the license in [LICENSE](LICENSE). It uses the t
 
 Where the code goes:
 
-- **Web app:** the build puts the code of the packages under "Web app" below into the files that browsers download, and copies the Nunito and Geist Mono font files next to them.
+- **Web app:** the build puts the code of the packages under "Web app" below into the files that browsers download, and copies the Figtree and Geist Mono font files next to them.
 - **Server and agent:** the server, the MCP server and the `tracker` CLI are built with tsup, which bundles only the tracker's own packages. Their third-party packages, under "Other production dependencies" below, stay in `node_modules` and load at run time.
 - **Images:** the server processes images with sharp, which uses the libvips library from separate packages (see "libvips" below).
 
@@ -75,12 +75,12 @@ This does not apply to `@img/sharp-wasm32`: its libvips is linked statically int
 
 The LGPL 3.0 text is linked under "License texts" below.
 
-## Nunito and Geist Mono fonts (SIL OFL 1.1)
+## Figtree and Geist Mono fonts (SIL OFL 1.1)
 
-The web app uses the Nunito and Geist Mono variable fonts from `@fontsource-variable/nunito` 5.3.0 and `@fontsource-variable/geist-mono` 5.3.0. The build copies their `woff2` files into the web app. Their license files start with these notices:
+The web app uses the Figtree and Geist Mono variable fonts from `@fontsource-variable/figtree` 5.3.0 and `@fontsource-variable/geist-mono` 5.3.0. The build copies their `woff2` files into the web app. Their license files start with these notices:
 
 ```text
-Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) Nunito-Italic[wght].ttf: Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
