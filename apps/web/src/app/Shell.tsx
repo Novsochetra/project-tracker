@@ -16,6 +16,7 @@ import { ScreenLoading } from './ScreenLoading';
 import { HeaderError, ShellBoundary, SidebarError } from './ShellError';
 import styles from './Shell.module.css';
 import { Sidebar } from './Sidebar';
+import { SidebarLayout, SidebarResizer } from './sidebar';
 import { useApiUnreachable, useReachability } from './useApiUnreachable';
 
 // One element each, so the stack's layers don't render again each time the Shell does.
@@ -33,9 +34,13 @@ export function Shell() {
   return (
     <div className={styles.shell}>
       {!isPhone && (
-        <ShellBoundary name="Sidebar" fallback={<SidebarError />}>
-          <Sidebar />
-        </ShellBoundary>
+        <>
+          <SidebarLayout />
+          <ShellBoundary name="Sidebar" fallback={<SidebarError />}>
+            <Sidebar />
+          </ShellBoundary>
+          <SidebarResizer />
+        </>
       )}
       <div className={styles.column}>
         {!isPhone && (

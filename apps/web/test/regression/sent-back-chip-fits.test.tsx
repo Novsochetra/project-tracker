@@ -17,18 +17,21 @@ const CHIP = 'components/VerdictChip/VerdictChip.module.css';
 const AVATAR = 'components/Avatar/Avatar.module.css';
 const SCREEN = 'features/project/ProjectScreen.module.css';
 const ICON = 14;
-// The full chip, "Changes requested" with its icon, measured in WebKit: too wide for this line.
-const FULL_CHIP = 143.5;
-// The widest dates in 12px Geist, measured in WebKit: "May 20" and, in another year, "May 20, 2030".
-const WIDEST_DATE = 41.6;
-const WIDEST_DATE_WITH_YEAR = 77.7;
+// The full chip, "Changes requested" with its icon, in 12px medium Figtree, measured in Chromium:
+// too wide for this line.
+const FULL_CHIP = 139.3;
+// The widest dates in 12px Figtree, measured in Chromium: "May 20" and, in another year,
+// "May 20, 2000". Figtree's digits differ in width and 0 is the widest, so no year from 1970 to
+// 2199 is wider than 2000 ("May 20, 2030" is 74.2).
+const WIDEST_DATE = 39.9;
+const WIDEST_DATE_WITH_YEAR = 75.3;
 const YEAR = new Date().getFullYear();
 
-// Keys in 12px Geist Mono and dates in 12px Geist, measured in WebKit. TRACK is the longest key a
-// project gets (five letters).
+// Keys in 12px Geist Mono, measured in WebKit, and dates in 12px Figtree, measured in Chromium.
+// TRACK is the longest key a project gets (five letters).
 const CASES = [
   { key: 'MOB-18', keyText: 43.2, due: '2026-10-09', label: 'Oct 9', dueText: 30.1 },
-  { key: 'TRACK-123', keyText: 64.8, due: `${YEAR}-12-28`, label: 'Dec 28', dueText: 39.3 },
+  { key: 'TRACK-123', keyText: 64.8, due: `${YEAR}-12-28`, label: 'Dec 28', dueText: 38.3 },
 ];
 
 const sentBack = (key: string, due: string) =>

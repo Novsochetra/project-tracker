@@ -15,7 +15,7 @@ const LONG_DESCRIPTION = Array.from(
   (_, line) =>
     `Step ${line + 1}: open the ticket, change a word in its description, close the keyboard.`,
 ).join('\n');
-const ROOM_AT_375 = 812 - 53 - 69 - 8;
+const ROOM_AT_375 = 812 - 52 - 69 - 8;
 
 const screenOf = (page: Page) => page.locator('[data-stack-path="/p/MOB/1"]');
 const bar = (page: Page) => screenOf(page).locator('[data-bottom-bar]');

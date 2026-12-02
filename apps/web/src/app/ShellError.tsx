@@ -7,6 +7,7 @@ import { ErrorBoundary } from '../lib/ErrorBoundary';
 import { useNavigation } from '../navigation';
 import headerStyles from './DesktopHeader.module.css';
 import styles from './ShellError.module.css';
+import { SIDEBAR_ID, SidebarToggle, useSidebarHidden } from './sidebar';
 import sidebarStyles from './Sidebar.module.css';
 
 export interface ShellBoundaryProps {
@@ -27,16 +28,19 @@ export function ShellBoundary({ name, fallback, children }: ShellBoundaryProps) 
   );
 }
 
-// Only the frame and the way home, nothing read from the answer it failed on.
+// Only the frame and the way home, nothing read from the answer it failed on. Hide and Show stay,
+// since they read nothing from it either: a hidden sidebar must never be left without its Show.
 export function SidebarError() {
   const { route, push } = useNavigation();
   const home = route.name === 'projects';
+  const hidden = useSidebarHidden();
 
   return (
-    <aside aria-label="Projects" className={sidebarStyles.sidebar}>
+    <aside id={SIDEBAR_ID} aria-label="Projects" className={sidebarStyles.sidebar} inert={hidden}>
       <div className={sidebarStyles.brand}>
         <LogoGlyph />
         <span className={sidebarStyles.brandName}>Tracker</span>
+        <SidebarToggle shows={false} />
       </div>
       <nav aria-label="Main" className={sidebarStyles.group}>
         <button
@@ -57,7 +61,12 @@ export function SidebarError() {
   );
 }
 
-// An empty bar of the same height, so the screens below don't move.
+// A bar of the same height, so the screens below don't move, empty but for the way back to a
+// hidden sidebar.
 export function HeaderError() {
-  return <header className={headerStyles.header} />;
+  const sidebarHidden = useSidebarHidden();
+
+  return (
+    <header className={headerStyles.header}>{sidebarHidden && <SidebarToggle shows />}</header>
+  );
 }

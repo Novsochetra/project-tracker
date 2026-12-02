@@ -9,17 +9,21 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
 - **Clarity:** text is legible at every size, icons are plain, nothing decorates for its own sake.
 - **Deference:** content leads; bars, sheets and controls stay quiet around it.
 - **Depth:** layers explain where you are: screens push in from the side, sheets rise from below,
-  bars are glass over what scrolls under them.
+  the bottom bar is glass over what scrolls under it, and the phone's nav bar is no bar at all:
+  round buttons float over the page, which fades out toward the status bar.
 
 ## Look
 
-- Type is San Francisco (`--font-sans`, the system font). Phone sizes follow iOS: 34px bold large
-  title, 17px semibold bar titles, 16px+ in fields so iOS never zooms.
+- Type is Figtree (`--font-sans`), which the app ships; the system font shows only until it has
+  loaded, and for letters Figtree lacks. Phone sizes follow iOS: 34px bold large title, 17px
+  semibold bar titles, 16px+ in fields so iOS never zooms.
 - Colors are Apple's system grays and indigo tint. Text keeps WCAG AA (4.5:1), icons and lines that
   carry meaning keep 3:1; `test/regression/*contrast*` checks every pair.
 - Shapes are round and concentric: pill buttons (`--radius-full`), 10–14px cards and controls,
   28px phone sheets with a grabber. An inner radius is the outer one minus the padding.
-- Glass (`--bar-bg`, `--glass-filter`) only for bars that float over content.
+- Glass (`--bar-bg`, `--glass-filter`) only for bars that float over content. A phone's nav bar
+  buttons (back, search, •••) are 44px circles in the card color under a soft shadow
+  (`NavBarButton`); back shows only its chevron.
 - Shadows are soft and large, never a hard dark edge.
 - Light and dark: the app follows the system's appearance, and Account → Appearance (System /
   Light / Dark) overrides it. Every color token has a dark value (`:root[data-appearance='dark']`),
@@ -34,7 +38,8 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
 
 - Every tap target is at least 44×44px (`--touch-target`). On phones every control (tabs,
   segmented, search, buttons, switch rows) is drawn at one height, `--control-drawn`, inside it; a
-  `::before` takes the rest. Never give one control its own height.
+  `::before` takes the rest. Never give one control its own height. Round icon buttons are drawn
+  at their full size: 44px in the nav bar, larger for the floating New ticket.
 - Phone first at 375px, then check 1280px. Respect the safe areas (`--safe-*`).
 - One primary action per screen, within thumb reach on phones: a screen's New ticket is a round
   floating button at the bottom right (`BottomBar floating`).

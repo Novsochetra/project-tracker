@@ -6,6 +6,7 @@ import { mockPhone } from '../../src/overlays/testing';
 import { phoneStyle, pixels } from './phoneCss';
 
 const MODULE = 'navigation/NavBar.module.css';
+const BUTTON = 'navigation/NavBarButton.module.css';
 const NAME = 'Marketing website redesign for the 2026 launch';
 
 let restore: () => void;
@@ -35,7 +36,7 @@ function renderBar() {
   const back = screen.getByRole('button', { name: 'Back to Projects' });
   const title = screen.getByText(NAME);
 
-  return { bar: back.closest('header')!, back, label: screen.getByText('Projects'), title };
+  return { bar: back.closest('header')!, back, title };
 }
 
 function tracks(list = ''): string[] {
@@ -61,13 +62,15 @@ const ellipsizes = (element: Element) => {
 // The sides were flex: 1 1 0 with min-width: 0 and the title kept its full width, so a long
 // project name collapsed the sides and was drawn over the back chevron, ••• and +.
 describe('regression: a long nav bar title never covers the back button or the actions', () => {
-  it('keeps a back column and a back button at least 44px wide, with an ellipsized label', () => {
-    const { bar, back, label } = renderBar();
+  // Since PT-303 back is a round button with only its chevron: no label to squeeze.
+  it('keeps a back column and a round back button at least 44px wide, which never shrinks', () => {
+    const { bar, back } = renderBar();
     expect(pixels(columns(bar).back)).toBeGreaterThanOrEqual(44);
-    const button = phoneStyle(back, MODULE);
-    expect(pixels(button.get('min-width'))).toBeGreaterThanOrEqual(44);
-    expect(pixels(button.get('min-height'))).toBeGreaterThanOrEqual(44);
-    expect(ellipsizes(label)).toEqual(['hidden', 'ellipsis', 'nowrap']);
+    const button = phoneStyle(back, BUTTON);
+    expect(pixels(button.get('width'))).toBeGreaterThanOrEqual(44);
+    expect(pixels(button.get('height'))).toBeGreaterThanOrEqual(44);
+    expect(button.get('flex')).toBe('none');
+    expect(back).toHaveTextContent('');
   });
 
   it('gives the action buttons the full width of their content', () => {

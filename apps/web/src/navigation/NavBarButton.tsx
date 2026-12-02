@@ -9,7 +9,7 @@ export interface NavBarButtonProps extends ButtonHTMLAttributes<HTMLButtonElemen
 
 export function NavBarButton({ className, children, ...rest }: NavBarButtonProps) {
   return (
-    <button type="button" className={clsx(styles.button, 'press', className)} {...rest}>
+    <button type="button" className={clsx(styles.button, className)} {...rest}>
       {children}
     </button>
   );
