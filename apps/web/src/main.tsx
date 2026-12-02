@@ -1,4 +1,4 @@
-import '@fontsource-variable/geist';
+import '@fontsource-variable/nunito';
 import '@fontsource-variable/geist-mono';
 import './design/tokens.css';
 import './design/base.css';

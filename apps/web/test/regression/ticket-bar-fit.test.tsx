@@ -15,10 +15,10 @@ import { phoneRule, phoneStyle, pixels } from './phoneCss';
 const SCREEN = 'features/ticket/TicketScreen.module.css';
 const BUTTON = 'components/Button/Button.module.css';
 const WIDTHS = [320, 360, 375];
-// The labels in the bar's 15px semibold Geist, measured in WebKit.
+// The labels in the bar's 15px semibold Nunito, measured in Chromium.
 const LABEL_WIDTH: Record<string, number> = {
-  Comment: 69.5,
-  'Move to Done': 98.9,
+  Comment: 66.3,
+  'Move to Done': 95.2,
 };
 const ICON = 20;
 const BORDERS = 2;
@@ -53,7 +53,7 @@ function contentWidth(button: HTMLElement, width: number): number {
   const [, side = '0'] = (style.get('padding') ?? '').split(/\s+/);
   const text = visibleLabel(button);
   const label = LABEL_WIDTH[text];
-  if (label === undefined) throw new Error(`Measure "${text}" in WebKit`);
+  if (label === undefined) throw new Error(`Measure "${text}" in a browser`);
 
   return 2 * pixels(side) + BORDERS + ICON + pixels(style.get('gap')) + label;
 }
