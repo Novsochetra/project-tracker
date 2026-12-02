@@ -2,6 +2,14 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.5.0 (2026-12-02)
+
+- On desktop you can resize the sidebar and hide it: drag its right edge (or use the arrow keys on it; a double click goes back to the usual width), and hide it with the button at its top, which then waits at the start of the header to show it again. The tracker remembers both in this browser (PT-304)
+- On a phone the nav bar is no longer a bar: round buttons for back, search, new project and the project's options float over the page, which fades out toward the status bar. Back shows only its arrow (PT-303)
+- The app's typeface is Figtree on every device, in place of the system font; ticket keys and code stay monospaced (PT-302)
+- The motion end-to-end tests pass reliably in CI's WebKit (PT-301)
+- cross-spawn 7.1.2 and react-router 8.5.3, for security advisories
+
 ## v2.4.3 (2026-12-01)
 
 - Search results move as you type instead of jumping: rows that stay slide to their new place, the results card grows and shrinks with them, new rows fade in and gone ones fade out where they were, with no flicker however fast you type. On a phone's search screen and in the Command-K search; with Reduce Motion on, rows fade instead of sliding (PT-301)
