@@ -1,3 +1,4 @@
+/* Round and raised, like the floating New ticket: the phone's nav bar has no slab behind them. */
 .button {
   display: inline-flex;
   flex: none;
@@ -8,20 +9,14 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
-  background: transparent;
+  background: var(--surface);
   color: var(--ink);
+  box-shadow: var(--shadow-floating);
   cursor: pointer;
 }
 
-.button:hover,
 .button:active {
-  background: var(--fill-2);
-}
-
-@media (hover: none) {
-  .button:hover:not(:active) {
-    background: transparent;
-  }
+  filter: brightness(var(--dim-pressed));
 }
 
 .spacer {

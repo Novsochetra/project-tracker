@@ -9,7 +9,8 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
 - **Clarity:** text is legible at every size, icons are plain, nothing decorates for its own sake.
 - **Deference:** content leads; bars, sheets and controls stay quiet around it.
 - **Depth:** layers explain where you are: screens push in from the side, sheets rise from below,
-  bars are glass over what scrolls under them.
+  the bottom bar is glass over what scrolls under it, and the phone's nav bar is no bar at all:
+  round buttons float over the page, which fades out toward the status bar.
 
 ## Look
 
@@ -20,7 +21,9 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
   carry meaning keep 3:1; `test/regression/*contrast*` checks every pair.
 - Shapes are round and concentric: pill buttons (`--radius-full`), 10–14px cards and controls,
   28px phone sheets with a grabber. An inner radius is the outer one minus the padding.
-- Glass (`--bar-bg`, `--glass-filter`) only for bars that float over content.
+- Glass (`--bar-bg`, `--glass-filter`) only for bars that float over content. A phone's nav bar
+  buttons (back, search, •••) are 44px white circles under a soft shadow (`NavBarButton`); back
+  shows only its chevron.
 - Shadows are soft and large, never a hard dark edge.
 - Light and dark: the app follows the system's appearance, and Account → Appearance (System /
   Light / Dark) overrides it. Every color token has a dark value (`:root[data-appearance='dark']`),

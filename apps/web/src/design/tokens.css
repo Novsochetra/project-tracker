@@ -67,7 +67,6 @@
   --flash-blend: multiply;
   --scrim: rgba(0, 0, 0, 0.3);
   --bar-bg: rgba(255, 255, 255, 0.78);
-  --nav-bg: rgba(255, 255, 255, 0.78);
   --glass-filter: saturate(180%) blur(24px);
   /* A rating carries meaning, so its stars keep 3:1 (WCAG 1.4.11) on the cards and rows they sit on. */
   --star: #b57d00;
@@ -205,9 +204,6 @@
   --safe-right: env(safe-area-inset-right, 0px);
   /* Where a sticky part of a screen stops: under the phone's nav bar, which desktop doesn't show. */
   --sticky-top: 0px;
-  /* The phone's nav bar, its 1px line included (one more than --sticky-top), so a page below it
-     can reach the screen's bottom edge without scrolling by that 1px. */
-  --nav-bar-height: 0px;
   /* A stuck group header: 40px, or on phones its 44px buttons and its 1px line. */
   --sticky-header-height: 40px;
 
@@ -284,7 +280,6 @@
   --drop-tint: #23233f;
   --scrim: rgba(0, 0, 0, 0.48);
   --bar-bg: rgba(22, 22, 24, 0.78);
-  --nav-bg: rgba(22, 22, 24, 0.78);
   --star: #ffd60a;
   --text-inverse: #000000;
   --swipe-neutral: #636366;
@@ -323,7 +318,6 @@
     --dropdown-width: 240px;
     --handle-width: 34px;
     --sticky-top: calc(var(--nav-height) + var(--safe-top));
-    --nav-bar-height: calc(var(--nav-height) + var(--safe-top) + 1px);
     --sticky-header-height: 45px;
     --radius-sheet: 28px;
     /* One drawn height for every phone control: tabs, segmented switches, search fields, chips
@@ -346,6 +340,5 @@
     --floating-button: var(--touch-target);
     --floating-inset: var(--space-2);
     --sticky-top: calc(var(--touch-target) + var(--safe-top));
-    --nav-bar-height: calc(var(--touch-target) + var(--safe-top) + 1px);
   }
 }

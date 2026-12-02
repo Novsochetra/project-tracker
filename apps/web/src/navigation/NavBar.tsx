@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useIsPhone } from '../lib/media';
 import { usePainted } from '../lib/usePainted';
 import styles from './NavBar.module.css';
+import { NavBarButton } from './NavBarButton';
 import { useLargeTitleState } from './useLargeTitle';
 import { useOptionalNavigation } from './useNavigation';
 import { useTapToTop } from './useTapToTop';
@@ -40,15 +41,13 @@ export function NavBar({ title, mono = false, backLabel, onBack, left, right }: 
       <div className={clsx(styles.side, styles.lead)}>
         {backLabel === undefined && left}
         {backLabel !== undefined && handleBack && (
-          <button
-            type="button"
+          <NavBarButton
             className={styles.back}
             onClick={() => handleBack()}
             aria-label={`Back to ${backLabel}`}
           >
-            <ChevronLeft size={20} strokeWidth={1.75} className={styles.chevron} />
-            <span className={styles.backLabel}>{backLabel}</span>
-          </button>
+            <ChevronLeft size={22} strokeWidth={2} className={styles.chevron} />
+          </NavBarButton>
         )}
       </div>
       <div className={styles.titleSlot} aria-hidden={expanded || undefined}>
