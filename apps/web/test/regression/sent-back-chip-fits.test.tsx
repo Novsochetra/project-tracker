@@ -21,9 +21,10 @@ const ICON = 14;
 // too wide for this line.
 const FULL_CHIP = 139.3;
 // The widest dates in 12px Figtree, measured in Chromium: "May 20" and, in another year,
-// "May 20, 2030".
+// "May 20, 2000". Figtree's digits differ in width and 0 is the widest, so no year from 1970 to
+// 2199 is wider than 2000 ("May 20, 2030" is 74.2).
 const WIDEST_DATE = 39.9;
-const WIDEST_DATE_WITH_YEAR = 74.2;
+const WIDEST_DATE_WITH_YEAR = 75.3;
 const YEAR = new Date().getFullYear();
 
 // Keys in 12px Geist Mono, measured in WebKit, and dates in 12px Figtree, measured in Chromium.

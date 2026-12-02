@@ -314,7 +314,7 @@
 }
 
 /* A phone row's due date gets the room left beside the priority, key and chip. Where the icon and
-   the widest date ("May 20", or "May 20, 2030" in another year, 39.9 and 74.2px in Figtree) would
+   the widest date ("May 20", or "May 20, 2000" in another year, 39.9 and 75.3px in Figtree) would
    not fit, the icon goes, so the date keeps one line and the row its height (a sent-back TRACK-123
    at 320px). */
 @container due (max-width: 59px) {
@@ -323,7 +323,7 @@
   }
 }
 
-@container due (max-width: 94px) {
+@container due (max-width: 95px) {
   .due[data-year] svg {
     display: none;
   }

@@ -19,7 +19,7 @@ function observeTitle(
     },
     {
       root,
-      // The title counts as gone once it slides under the translucent nav bar.
+      // The title counts as gone once it slides under the nav bar.
       rootMargin: `-${navBar?.offsetHeight ?? 0}px 0px 0px 0px`,
       threshold: [0, VISIBLE_RATIO, 1],
     },

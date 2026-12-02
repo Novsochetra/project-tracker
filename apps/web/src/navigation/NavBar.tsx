@@ -38,7 +38,7 @@ export function NavBar({ title, mono = false, backLabel, onBack, left, right }: 
       data-expanded={expanded || undefined}
       data-painted={painted || undefined}
     >
-      <div className={clsx(styles.side, styles.lead)}>
+      <div className={styles.side}>
         {backLabel === undefined && left}
         {backLabel !== undefined && handleBack && (
           <NavBarButton

@@ -1,5 +1,6 @@
 /* Round and raised, like the floating New ticket: the phone's nav bar has no slab behind them. */
 .button {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -13,10 +14,44 @@
   color: var(--ink);
   box-shadow: var(--shadow-floating);
   cursor: pointer;
+  transition:
+    transform var(--duration-press) ease-out,
+    filter var(--duration-press) ease-out,
+    background-color var(--duration-fast) ease-out;
+}
+
+/* The whole 44px square takes the tap: a press on a corner the circle cuts off would land on the
+   bar, which scrolls the screen to its top. */
+.button::before {
+  content: '';
+  position: absolute;
+  inset: calc((100% - var(--touch-target)) / 2);
 }
 
 .button:active {
+  transform: scale(0.94);
   filter: brightness(var(--dim-pressed));
+}
+
+.button:focus-visible {
+  outline-offset: 3px;
+}
+
+/* A narrow desktop window gets the phone layout with a mouse. */
+@media (hover: hover) {
+  .button:hover {
+    background: var(--row-hover);
+  }
+}
+
+/* Sideways the bar is only as tall as a tap target, so a 44px circle would touch the screen's top
+   edge and the header stuck under the bar. It is drawn smaller there; ::before keeps its target. */
+@media (pointer: coarse) and (device-width < 600px) and (width >= 600px),
+  (pointer: coarse) and (device-height < 600px) and (width >= 600px) {
+  .button {
+    width: calc(var(--touch-target) - var(--space-2));
+    height: calc(var(--touch-target) - var(--space-2));
+  }
 }
 
 .spacer {

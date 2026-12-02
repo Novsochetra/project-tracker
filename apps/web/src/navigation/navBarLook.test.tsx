@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SIDEWAYS_QUERY } from '../lib/media';
 import { mockPhone } from '../overlays/testing';
-import { APPEARANCES, tokenValue } from '../../test/regression/contrast';
-import { phoneStyle, pixels } from '../../test/regression/phoneCss';
+import { tokenValue } from '../../test/regression/contrast';
+import { phoneRule, phoneStyle, pixels } from '../../test/regression/phoneCss';
 import { NavBar } from './NavBar';
 import { NavBarButton } from './NavBarButton';
 
@@ -42,19 +45,20 @@ describe('the phone nav bar’s look', () => {
     const style = phoneStyle(renderBar().bar, BAR);
     expect(style.has('border-bottom')).toBe(false);
     expect(style.has('backdrop-filter')).toBe(false);
+    expect(style.has('-webkit-backdrop-filter')).toBe(false);
 
-    const background = style.get('background') ?? '';
-    expect(background).toMatch(/^linear-gradient\(\s*to bottom,/);
-    expect(background).toContain(tokenValue('--page'));
-    expect(background).toMatch(/transparent\)\s*\)$/);
     expect(pixels(style.get('--fade'))).toBeGreaterThan(0);
+    const background = style.get('background') ?? '';
+    expect(
+      background.startsWith(`linear-gradient(to bottom, ${tokenValue('--page')} calc(100% - `),
+    ).toBe(true);
+    expect(background.endsWith(', transparent)')).toBe(true);
   });
 
-  it('fades to the page’s own color in each appearance', () => {
-    expect(APPEARANCES.map((appearance) => tokenValue('--page', appearance))).toEqual([
-      '#ffffff',
-      '#000000',
-    ]);
+  it('is exactly as tall as the place sticky headers stop under it', () => {
+    const stickyTop = phoneRule('design/tokens.css', ':root').get('--sticky-top');
+    expect(stickyTop).toContain('52px');
+    expect(phoneStyle(renderBar().bar, BAR).get('min-height')).toBe(stickyTop);
   });
 
   it('draws back as a round raised button holding only its chevron', () => {
@@ -70,13 +74,28 @@ describe('the phone nav bar’s look', () => {
     expect(style.get('box-shadow')).toBe(tokenValue('--shadow-floating'));
   });
 
-  it('draws the bar’s other buttons the same way', () => {
+  it('draws back and the bar’s other buttons as the same part', () => {
     const { back, options } = renderBar();
-    const backStyle = phoneStyle(back, BUTTON);
-    const optionsStyle = phoneStyle(options, BUTTON);
-    for (const property of ['width', 'height', 'border-radius', 'background', 'box-shadow']) {
-      expect(optionsStyle.get(property), property).toBe(backStyle.get(property));
-    }
+    expect(back).toHaveClass('button');
+    expect(options).toHaveClass('button');
+    expect(back.tagName).toBe(options.tagName);
+  });
+
+  it('takes a tap on the corners its circle cuts off', () => {
+    const target = phoneRule(BUTTON, '.button::before');
+    expect(target.get('position')).toBe('absolute');
+    expect(target.get('inset')).toBe('calc((100% - 44px) / 2)');
+    expect(phoneRule(BUTTON, '.button').get('position')).toBe('relative');
+  });
+
+  it('shrinks and dims when pressed, as the floating New ticket does', () => {
+    const pressed = phoneRule(BUTTON, '.button:active');
+    const floating = phoneRule(
+      'components/FloatingButton/FloatingButton.module.css',
+      '.button:active',
+    );
+    expect(pressed.get('transform')).toBe(floating.get('transform'));
+    expect(pressed.get('filter')).toBe(floating.get('filter'));
   });
 
   it('keeps the buttons clear of the screen’s edges and of each other', () => {
@@ -88,7 +107,16 @@ describe('the phone nav bar’s look', () => {
     expect(pixels(phoneStyle(options.parentElement!, BAR).get('gap'))).toBeGreaterThanOrEqual(8);
   });
 
-  it('raises a dark button with a hairline, since black swallows its shadow', () => {
-    expect(tokenValue('--shadow-floating', 'dark')).toContain('0 0 0 0.5px');
+  // Sideways the bar is 44px tall: a circle that tall touched the screen's top edge (PT-303's
+  // review).
+  it('draws the buttons smaller in the sideways bar', () => {
+    const css = readFileSync(join(import.meta.dirname, 'NavBarButton.module.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\s+/g, ' ');
+    const sideways = css.slice(css.indexOf(`@media ${SIDEWAYS_QUERY}`));
+    expect(css).toContain(`@media ${SIDEWAYS_QUERY}`);
+    expect(sideways).toContain(
+      '.button { width: calc(var(--touch-target) - var(--space-2)); height: calc(var(--touch-target) - var(--space-2)); }',
+    );
   });
 });

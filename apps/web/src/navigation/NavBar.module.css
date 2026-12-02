@@ -19,11 +19,7 @@
     var(--space-1) calc(var(--space-4) + var(--safe-left));
   /* No slab and no line: the round buttons float over the screen, and what scrolls under the bar
      fades out toward the status bar, so the title over it stays readable. */
-  background: linear-gradient(
-    to bottom,
-    var(--page) calc(100% - var(--fade)),
-    color-mix(in srgb, var(--page) 0%, transparent)
-  );
+  background: linear-gradient(to bottom, var(--page) calc(100% - var(--fade)), transparent);
 }
 
 .side {
