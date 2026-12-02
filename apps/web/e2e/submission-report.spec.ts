@@ -10,6 +10,17 @@ const PNG_1X1 = Buffer.from(
 const reportCard = (page: Page, title: string) =>
   activity(page).locator('article').filter({ hasText: title });
 
+// Long enough to fold on a phone (over 11 lines) whatever the typeface: the one sentence this
+// report had wrapped to a line less in Figtree than in Geist, and no longer folded (PT-302).
+const LONG_SUMMARY = [
+  'Wrote the launch plan with its budget and a chart.',
+  'The plan covers the six weeks before the launch, week by week, with an owner for each step.',
+  'The budget splits the spend between ads, the launch event and the video, month by month.',
+  'The chart shows the sign-ups we expect each week against what the last launch brought in.',
+  'Two questions are left open in the plan, both marked: the date, and who records the video.',
+  'Everything else is ready to send to the team once you have read it and picked a date.',
+].join(' ');
+
 test.describe('report cards', () => {
   test('an agent’s submission reads as Summary, Next and Files', async ({ page, api, agent }) => {
     await seedProject(api, 'Mobile app', 'MOB', [{ title: 'Crash when rotating' }]);
@@ -66,7 +77,7 @@ test.describe('report cards', () => {
     }
 
     await agent.submitForReview('MOB-1', {
-      summary: 'Wrote the launch plan with its budget and a chart.',
+      summary: LONG_SUMMARY,
       output: 'plan.md, budget.csv, chart.png',
       next: 'Pick a launch date',
     });
@@ -79,7 +90,7 @@ test.describe('report cards', () => {
     await expect(card.getByRole('term')).toHaveText(['Summary', 'Next', 'Output']);
     await expect(card.getByRole('listitem')).toHaveText(['plan.md', 'budget.csv', 'chart.png']);
     await expect(card).not.toContainText('OUTPUT');
-    // A phone folds a long report.
+    // A phone folds a long report, and LONG_SUMMARY makes this one long in any typeface.
     if (testInfo.project.name === 'phone') {
       await card.getByRole('button', { name: 'Show more' }).click();
     }
