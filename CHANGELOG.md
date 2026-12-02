@@ -2,6 +2,11 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.5.1 (2026-12-02)
+
+- On a phone, what scrolls under the nav bar now frosts toward the status bar instead of being cut off at a hard line under the title (PT-305)
+- The report end-to-end test passes in any typeface (PT-302)
+
 ## v2.5.0 (2026-12-02)
 
 - On desktop you can resize the sidebar and hide it: drag its right edge (or use the arrow keys on it; a double click goes back to the usual width), and hide it with the button at its top, which then waits at the start of the header to show it again. The tracker remembers both in this browser (PT-304)
