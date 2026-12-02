@@ -192,7 +192,10 @@
   --dropdown-width: 220px;
   --label-menu-width: 264px;
   --handle-width: 24px;
-  --sidebar-width: 240px;
+  /* The sidebar as the person sized it (app/sidebar sets it on the page), and the room it takes
+     beside the content: none while it is hidden. */
+  --sidebar-open-width: 240px;
+  --sidebar-width: var(--sidebar-open-width);
   --panel-width: 300px;
   --touch-target: 44px;
 
@@ -216,6 +219,10 @@
   --z-toast: 90;
   --z-ghost: 95;
   --z-viewer: 100;
+}
+
+:root[data-sidebar='hidden'] {
+  --sidebar-width: 0px;
 }
 
 /* Apple's dark system colors (docs/ui-guidelines.md, docs/architecture.md §1.17). The page is

@@ -9,6 +9,7 @@ import { SearchButton } from '../features/search';
 import { ErrorBoundary } from '../lib/ErrorBoundary';
 import { useNavigation, type Route } from '../navigation';
 import { useSheets } from './sheets/context';
+import { SidebarToggle, useSidebarHidden } from './sidebar';
 import styles from './Sidebar.module.css';
 import { SidebarItem } from './SidebarItem';
 import { SidebarProjects } from './SidebarProjects';
@@ -33,12 +34,14 @@ export function Sidebar() {
   const projects = useProjects().data ?? [];
   const readyList = useReadyForYou().data;
   const scroller = useRef<HTMLElement>(null);
+  const hidden = useSidebarHidden();
 
   return (
-    <aside ref={scroller} aria-label="Projects" className={styles.sidebar}>
+    <aside ref={scroller} aria-label="Projects" className={styles.sidebar} inert={hidden}>
       <div className={styles.brand}>
         <LogoGlyph />
         <span className={styles.brandName}>Tracker</span>
+        <SidebarToggle shows={false} />
       </div>
       <SearchButton />
       <nav aria-label="Main" className={styles.group}>

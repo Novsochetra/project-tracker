@@ -8,6 +8,7 @@ import { Breadcrumb } from './Breadcrumb';
 import { breadcrumbFor, projectKeyOf } from './crumbs';
 import styles from './DesktopHeader.module.css';
 import { useSheets } from './sheets/context';
+import { SidebarToggle, useSidebarHidden } from './sidebar';
 
 function HeaderActions({ route, projectKey }: { route: Route; projectKey: string }) {
   const sheets = useSheets();
@@ -36,9 +37,11 @@ export function DesktopHeader() {
   const { route } = useNavigation();
   const routeKey = projectKeyOf(route) ?? '';
   const project = useProjectSummary(routeKey);
+  const sidebarHidden = useSidebarHidden();
 
   return (
     <header className={styles.header}>
+      {sidebarHidden && <SidebarToggle shows />}
       <Breadcrumb crumbs={breadcrumbFor(route, project)} />
       <HeaderActions route={route} projectKey={project?.key ?? routeKey} />
     </header>

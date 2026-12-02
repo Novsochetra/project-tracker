@@ -1,0 +1,45 @@
+/* Centered on the sidebar's line, and pulled back by its margins so it takes no room of its own. */
+.resizer {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 8px;
+  margin: 0 -4px;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 2px;
+  width: 3px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.resizer:focus-visible::after,
+.resizer:active::after {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .resizer:hover::after {
+    opacity: 1;
+  }
+}
+
+/* A finger needs the 44px every tap target has; most of it lies over the content's left margin. */
+@media (pointer: coarse) {
+  .resizer::before {
+    content: '';
+    position: absolute;
+    inset: 0 -28px 0 -8px;
+  }
+}
+
+:global(:root[data-sidebar='hidden']) .resizer {
+  display: none;
+}
