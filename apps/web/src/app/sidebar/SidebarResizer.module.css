@@ -21,7 +21,7 @@
 }
 
 .resizer:focus-visible::after,
-.resizer:active::after {
+.resizer[data-dragging]::after {
   opacity: 1;
 }
 
@@ -31,12 +31,34 @@
   }
 }
 
-/* A finger needs the 44px every tap target has; most of it lies over the content's left margin. */
+.grabber {
+  display: none;
+}
+
+/* A finger gets a grabber halfway down the edge, as iPadOS puts one between two apps: a 44px
+   target there, instead of a strip that wide down the whole edge, which lay over the content's
+   first 32px and took its taps and scrolls. */
 @media (pointer: coarse) {
-  .resizer::before {
+  .grabber {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: block;
+    width: 4px;
+    height: 36px;
+    border-radius: var(--radius-full);
+    background: var(--control-line);
+    transform: translate(-50%, -50%);
+  }
+
+  .grabber::before {
     content: '';
     position: absolute;
-    inset: 0 -28px 0 -8px;
+    top: 50%;
+    left: 50%;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    transform: translate(-50%, -50%);
   }
 }
 

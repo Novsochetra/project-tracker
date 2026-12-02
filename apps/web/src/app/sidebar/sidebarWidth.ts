@@ -1,3 +1,6 @@
+// The sidebar's element, which its resize handle says it controls.
+export const SIDEBAR_ID = 'sidebar';
+
 export const SIDEBAR_WIDTH = { min: 200, initial: 240, max: 420, step: 16 } as const;
 
 // A wide sidebar chosen on a big screen never takes more than this share of a small window.

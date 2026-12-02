@@ -14,6 +14,11 @@ import { SIDEBAR_WIDTH } from './sidebarWidth';
 
 const stored = () => JSON.parse(localStorage.getItem(SIDEBAR_STORAGE_KEY) ?? 'null') as unknown;
 
+function otherTabSaves(setting: { width: number; hidden: boolean }): void {
+  localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(setting));
+  window.dispatchEvent(new StorageEvent('storage', { key: SIDEBAR_STORAGE_KEY }));
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   dragSidebarWidth(null);
@@ -24,7 +29,6 @@ afterEach(() => {
 
 describe('sidebar setting', () => {
   it('starts open at the usual width', () => {
-    localStorage.clear();
     expect(sidebarWidth()).toBe(SIDEBAR_WIDTH.initial);
     expect(sidebarHidden()).toBe(false);
   });
@@ -70,12 +74,59 @@ describe('sidebar setting', () => {
     expect(sidebarHidden()).toBe(true);
   });
 
-  it('reads as open at the usual width when storage can’t be read', () => {
+  it('follows another tab’s change, in every part at once', () => {
+    const width = renderHook(() => useSidebarWidth());
+    const hidden = renderHook(() => useSidebarHidden());
+
+    act(() => otherTabSaves({ width: 344, hidden: true }));
+    expect(width.result.current).toBe(344);
+    expect(hidden.result.current).toBe(true);
+    expect(sidebarWidth()).toBe(344);
+  });
+
+  it('keeps another tab’s hidden sidebar hidden when this tab resizes', () => {
+    renderHook(() => useSidebarHidden());
+    act(() => otherTabSaves({ width: 240, hidden: true }));
+
+    setSidebarWidth(300);
+    expect(stored()).toEqual({ width: 300, hidden: true });
+  });
+
+  it('ignores what another tab stores under other keys', () => {
+    const width = renderHook(() => useSidebarWidth());
+    act(() => setSidebarWidth(300));
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'tracker.appearance' }));
+    });
+    expect(width.result.current).toBe(300);
+  });
+
+  it('reads as open at the usual width once storage was cleared or can’t be read', () => {
+    const width = renderHook(() => useSidebarWidth());
+    act(() => setSidebarWidth(300));
+
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('blocked', 'SecurityError');
     });
-    expect(sidebarWidth()).toBe(SIDEBAR_WIDTH.initial);
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: null }));
+    });
+    expect(width.result.current).toBe(SIDEBAR_WIDTH.initial);
     expect(sidebarHidden()).toBe(false);
+  });
+
+  it('stops listening to other tabs once nothing shows the sidebar', () => {
+    const removed = vi.spyOn(window, 'removeEventListener');
+    renderHook(() => useSidebarWidth()).unmount();
+    expect(removed).toHaveBeenCalledWith('storage', expect.any(Function));
+  });
+
+  it('ends a drag when the sidebar is hidden under it', () => {
+    setSidebarWidth(300);
+    dragSidebarWidth(380);
+    setSidebarHidden(true);
+    expect(sidebarWidth()).toBe(300);
   });
 
   it('tells the parts that show it', () => {
