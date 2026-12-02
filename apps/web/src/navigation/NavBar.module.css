@@ -22,8 +22,8 @@
      color cut what scrolled under it off at a hard line. */
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--page) 88%, transparent),
-    color-mix(in srgb, var(--page) 72%, transparent) calc(100% - var(--fade)),
+    color-mix(in srgb, var(--page) 78%, transparent),
+    color-mix(in srgb, var(--page) 52%, transparent) calc(100% - var(--fade)),
     transparent
   );
 }
