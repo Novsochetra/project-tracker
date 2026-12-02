@@ -1,6 +1,6 @@
 .bar {
-  /* How far up from the bar's lower edge the content under it starts to show. */
-  --fade: 14px;
+  /* How far up from the bar's lower edge the frost starts to thin out. */
+  --fade: 24px;
 
   position: sticky;
   top: 0;
@@ -18,8 +18,38 @@
   padding: calc(var(--space-1) + var(--safe-top)) calc(var(--space-4) + var(--safe-right))
     var(--space-1) calc(var(--space-4) + var(--safe-left));
   /* No slab and no line: the round buttons float over the screen, and what scrolls under the bar
-     fades out toward the status bar, so the title over it stays readable. */
-  background: linear-gradient(to bottom, var(--page) calc(100% - var(--fade)), transparent);
+     frosts toward the status bar (PT-305), so the title over it stays readable. A solid page
+     color cut what scrolled under it off at a hard line. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--page) 88%, transparent),
+    color-mix(in srgb, var(--page) 72%, transparent) calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.bar::before,
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  /* Under the buttons and title: the bar's z-index makes it their stacking context. */
+  z-index: -1;
+  pointer-events: none;
+}
+
+.bar::before {
+  -webkit-backdrop-filter: var(--edge-blur-soft);
+  backdrop-filter: var(--edge-blur-soft);
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to bottom, var(--ink) calc(100% - var(--fade)), transparent);
+}
+
+.bar::after {
+  -webkit-backdrop-filter: var(--edge-blur-strong);
+  backdrop-filter: var(--edge-blur-strong);
+  -webkit-mask-image: linear-gradient(to bottom, var(--ink) var(--safe-top), transparent);
+  mask-image: linear-gradient(to bottom, var(--ink) var(--safe-top), transparent);
 }
 
 .side {

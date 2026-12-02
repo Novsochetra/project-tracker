@@ -68,6 +68,10 @@
   --scrim: rgba(0, 0, 0, 0.3);
   --bar-bg: rgba(255, 255, 255, 0.78);
   --glass-filter: saturate(180%) blur(24px);
+  /* The phone nav bar's frosted edge: a light blur over the whole bar and a heavy one toward the
+     status bar, each faded out downward, so the blur itself tapers as iOS's scroll edge does. */
+  --edge-blur-soft: blur(4px);
+  --edge-blur-strong: saturate(180%) blur(14px);
   /* A rating carries meaning, so its stars keep 3:1 (WCAG 1.4.11) on the cards and rows they sit on. */
   --star: #b57d00;
   --text-inverse: #ffffff;
