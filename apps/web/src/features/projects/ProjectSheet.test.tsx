@@ -82,7 +82,6 @@ describe('New project sheet', () => {
       description: 'Phone app',
       repo: '~/code/mobile',
       instructions: '',
-      template: 'software',
     });
     expect(await screen.findByText('“Mobile app” created')).toBeInTheDocument();
     expect(onClose).toHaveBeenCalled();
@@ -172,7 +171,6 @@ describe('Edit project sheet', () => {
     expect(within(dialog).getByLabelText('Repository or folder')).toHaveValue('~/code/web');
     expect(within(dialog).getByLabelText('Instructions for agents')).toHaveValue('Plain voice.');
     expect(within(dialog).queryByLabelText('Ticket prefix')).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: /^Template/ })).not.toBeInTheDocument();
     expect(
       within(dialog).getByText(
         'Agents get the repository with every ticket in this project, and find the project by it.',
