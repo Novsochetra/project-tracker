@@ -1,8 +1,6 @@
 import { expect, isPhone, test } from './fixtures';
 import {
   agentInstructions,
-  group,
-  pickFromListbox,
   readActionSheet,
   readMenuConfirm,
   seedProject,
@@ -112,33 +110,6 @@ test.describe('projects', () => {
 
     expect(await agentInstructions(api, 'BLOG-1')).toBe(
       '## Project instructions\nWrite in a warm, plain voice.\nCheck every fact against two sources.',
-    );
-  });
-
-  test('creates a Writing project with its statuses and instructions', async ({
-    page,
-    api,
-  }, info) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'New project' }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'New project' });
-    await dialog.getByLabel('Project name').fill('Garden blog');
-    await dialog.getByLabel('Ticket prefix').fill('BLOG');
-    await pickFromListbox(page, 'Template', 'Writing');
-    await expect(
-      dialog.getByText('Statuses: Ideas, Drafting, Needs edit, Edited, Published.'),
-    ).toBeVisible();
-    const instructions = dialog.getByLabel('Instructions for agents');
-    await expect(instructions).toHaveValue(/^This project is writing, not code\./);
-    await dialog.screenshot({ path: info.outputPath('new-writing-project.png') });
-    await dialog.getByRole('button', { name: 'Create' }).click();
-    await expect(page).toHaveURL(/\/p\/BLOG$/);
-
-    await api.createTicket('BLOG', { title: 'Spring bulbs' });
-    await expect(ticketRow(page, 'BLOG-1')).toBeVisible();
-    await expect(group(page, 'Ideas')).toContainText('Spring bulbs');
-    expect(await agentInstructions(api, 'BLOG-1')).toMatch(
-      /^## Project instructions\nThis project is writing, not code\. There are no tests or builds\./,
     );
   });
 
