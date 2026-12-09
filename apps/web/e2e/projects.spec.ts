@@ -1,12 +1,5 @@
 import { expect, isPhone, test } from './fixtures';
-import {
-  agentInstructions,
-  readActionSheet,
-  readMenuConfirm,
-  seedProject,
-  ticketRow,
-  toast,
-} from './helpers';
+import { agentInstructions, readActionSheet, readMenuConfirm, seedProject, toast } from './helpers';
 
 test.describe('projects', () => {
   test('starts empty and creates a project with a derived prefix', async ({ page, api }) => {
