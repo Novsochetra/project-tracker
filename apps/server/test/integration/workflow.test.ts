@@ -199,14 +199,20 @@ describe.each(DIALECTS)('agent workflow (%s)', (dialect) => {
       }
     });
 
+    // Deleting Reviewed takes its step and the approve arrow into it, so an agent has no arrow to
+    // take, and a person's approval stays where it is rather than going on to Done.
     it('never approves an agent’s work straight into Done', async () => {
       const client = api.client();
       await client.deleteStatus(statusOf(project, 'reviewed').id);
-      const detail = await api.client(agent('Reviewer')).reviewTicket('MA-1', {
-        verdict: 'approved',
-        rating: 4,
-        summary: 'ok',
+      const review = { verdict: 'approved' as const, rating: 4, summary: 'ok' };
+      await expect(
+        api.client(agent('Reviewer')).reviewTicket('MA-1', review),
+      ).rejects.toMatchObject({
+        status: 409,
+        message: expect.stringContaining('which no approve arrow leaves'),
       });
+
+      const detail = await client.reviewTicket('MA-1', review);
       expect(detail.status.name).toBe('Need review');
       expect(eventTexts(detail).at(-1)).toBe('approved the work');
     });

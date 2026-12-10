@@ -52,6 +52,7 @@ export * from './logic/appVersion';
 export * from './logic/version';
 export * from './logic/workflow';
 export * from './logic/workflowChoice';
+export * from './logic/workflowClaim';
 export * from './logic/workflowGraph';
 export * from './logic/workflowText';
 export * from './logic/workflowValidation';

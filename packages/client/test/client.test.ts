@@ -252,6 +252,13 @@ const routes: Route[] = [
     call: (client) => client.claimTicket('MOB-3'),
   },
   {
+    name: 'claimTicket with a step',
+    method: 'POST',
+    path: '/api/tickets/MOB-3/claim',
+    body: { to: 'Write tests' },
+    call: (client) => client.claimTicket('MOB-3', { to: 'Write tests' }),
+  },
+  {
     name: 'submitForReview',
     method: 'POST',
     path: '/api/tickets/MOB-3/submit',

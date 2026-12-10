@@ -171,8 +171,10 @@ describe.each(DIALECTS)('statuses and workflow steps (%s)', (dialect) => {
     expect(await stepIdOfTicket(api.db, ticket.id)).toBeNull();
 
     await atStep();
+    // A claim names the step its arrow leads to.
     await api.client(agent()).claimTicket('MOB-1');
-    expect(await stepIdOfTicket(api.db, ticket.id)).toBeNull();
+    const doing = steps.find((step) => step.statusId === statusId('in_progress'));
+    expect(await stepIdOfTicket(api.db, ticket.id)).toBe(doing?.id);
   });
 
   it('keeps the step when a write leaves the status as it is', async () => {
