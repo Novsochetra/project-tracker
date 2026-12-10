@@ -2,7 +2,7 @@
 
 Status: **proposed, not built.** Until the tickets below land, `docs/architecture.md` §1.2 describes how the tracker works. Once they land, the parts of this file that shipped move into `architecture.md` as §1.20 and this file goes.
 
-Each project draws its own workflow on a canvas: steps with instructions, joined by arrows. Agents that connect through MCP follow it, and the server refuses any move an agent makes that is not an arrow. The graph **replaces** the fixed flow in §1.2 (claim → submit → review); new and existing projects get a graph that does what §1.2 does today.
+Each project draws its own workflow on a canvas: steps with instructions, joined by arrows. Agents that connect through MCP follow it: the server refuses a claim, submit or review that is not an arrow. `move_ticket` stays as free as today (§3). The graph **replaces** the fixed flow in §1.2 (claim → submit → review); new and existing projects get a graph that does what §1.2 does today.
 
 ## 1. Model
 
@@ -20,7 +20,6 @@ An **arrow** goes from one step to another, carries an **action** and may carry 
 | `submit`          | `submit_for_review`                      | report card, event |
 | `approve`         | `review_ticket` with `approved`          | review card, event |
 | `request_changes` | `review_ticket` with `changes_requested` | review card, event |
-| `move`            | `move_ticket`, `PATCH /tickets/:key`     | event              |
 
 The actions keep the report and review cards, ratings, Ready for you (§1.10) and review pushes as they are: the graph decides **where** a ticket goes, the tool still decides **what is written**. Today's targets (`resolveStatus` in `services/workflow.ts`) are replaced by the arrow's target.
 
@@ -48,10 +47,10 @@ The actions keep the report and review cards, ratings, Ready for you (§1.10) an
 Only agents are held to the graph. A person still drags a ticket anywhere on the board; the ticket then lands at the first step of the status it was dropped on (or the step they pick, §5).
 
 - **claim:** allowed when the ticket's step has a `claim` arrow out (the ticket moves along it), or is the target of one (a claim that resumes: the ticket stays, as claiming an In progress ticket does today). `claim_next_ticket` picks from tickets whose step has a `claim` arrow out, in today's order (priority, manual order, number).
-- **submit, approve, request changes, move:** the ticket's step must have an arrow out with that action. One arrow: it is taken. Several: the call names the target step with `to` (MCP and CLI), else it fails and lists them.
+- **submit, approve, request changes:** the ticket's step must have an arrow out with that action. One arrow: it is taken. Several: the call names the target step with `to` (MCP and CLI), else it fails and lists them.
 - **Refusals** answer 409 with what the agent can do instead: "MOB-1 is at Write tests. From there an agent can: submit → Need review (when the tests pass)." The move lands only while the ticket is still at the step the check read (§2's guard, now on `step_id` as well as `status_id`), so a person's move in between makes the agent's call answer 409 rather than undo it.
-- **`reopen`** (the person's word, §1.2) is the one move that ignores the graph: it takes the ticket out of Done to the first step of the status named.
-- `PATCH /tickets/:key { statusId }` from an agent is a `move`; `{ stepId }` is accepted too. An agent's `create_ticket` puts the ticket at the first step of its status, as now.
+- **`reopen`** (the person's word, §1.2) still takes the ticket out of Done to the first step of the status named.
+- **`move_ticket` is not held to the graph**, as the owner asked: an agent moves a ticket to any status that isn't Done, as today (§1.2's Done and `reopen` rules still hold). The ticket lands at the first step of that status, or at the step `to` names (`PATCH /tickets/:key { statusId }` or `{ stepId }`). The cost: an agent can still take a ticket past review by moving it, as it can today, so the prompts tell agents to move tickets only when the person asks or the step's instructions say so. An agent's `create_ticket` puts the ticket at the first step of its status, as now.
 - **Only a person edits the workflow** (`personEditsWorkflow` in `http/personOnly.ts`, checked before the body): its instructions go into every ticket an agent reads, so an agent, or a prompt hidden in a ticket, could otherwise rewrite what later agents are told, or draw itself a way around review.
 
 ### API
@@ -62,7 +61,7 @@ Only agents are held to the graph. A person still drags a ticket anywhere on the
 ## 4. Agents (MCP and CLI)
 
 - `get_ticket`, `claim_ticket` and `claim_next_ticket` print a **Step** block after the project's and labels' instructions: the step's name and instructions, then the moves an agent can make from there, each with its tool, target and condition.
-- `submit_for_review`, `review_ticket` and `move_ticket` take an optional `to` (a step name). `move_ticket` takes a step name or a status name (which must lead to one step an arrow reaches).
+- `submit_for_review`, `review_ticket` and `move_ticket` take an optional `to` (a step name). `move_ticket` takes a step name or a status name (the status's first step).
 - New `get_workflow { project }` prints the whole graph as text, for an agent that plans ahead. `list_tickets` takes `reviewable: true` for tickets whose step has an approve or request-changes arrow out (what the review prompt lists, instead of the `in_review` category).
 - The `work` and `review` prompts stop naming statuses: "claim, follow the step's instructions, then take one of the moves the ticket lists".
 - `tracker` gets the same: `--to` on `submit`, `review` and `move`, `tracker workflow PROJECT`, `tracker list --reviewable`.
@@ -80,14 +79,14 @@ Entry: the project's ••• menu → **Workflow**, beside Statuses. No new pa
 
 - **Unit** (shared): `validateWorkflow`, `defaultWorkflow`, current step, arrow choice with and without `to`, the agent's Step text.
 - **Integration** (server, SQLite and PGlite): the routes, migration 0041's default graph on existing data, every enforced call, status create and delete keeping steps in line, `dataMove`.
-- **Regression** (kept): an agent can't skip review with `move_ticket`; can't reach Done through any arrow; can't save a workflow; a person's move between an agent's check and write makes the agent's call answer 409.
+- **Regression** (kept): an agent can't submit or review along a path that has no arrow; can't reach Done through any arrow or move; can't save a workflow; a person's move between an agent's check and write makes the agent's call answer 409.
 - **Component** tests for the canvas's connect and edit, and the phone editor; **Playwright** at 375×812 (list editor) and 1280×800 (canvas: add a step, connect, save, an agent call refused).
 
 ## 7. Tickets
 
 1. **Shared:** types, zod schemas, `validateWorkflow`, `defaultWorkflow`, arrow choice, the Step text.
 2. **Server data:** migration 0041 with the backfill, repositories, `GET`/`PUT` workflow, statuses and templates keeping steps in line, `dataMove`, SSE. Needs 1.
-3. **Server enforcement:** claim, submit, review, move and PATCH along arrows, `to`, `reopen`, the regression tests. Needs 2.
+3. **Server enforcement:** claim, submit and review along arrows, `to`, moves landing on a step, `reopen`, the regression tests. Needs 2.
 4. **Agent:** Step block, `to`, `get_workflow`, `reviewable`, prompts, CLI. Needs 3.
 5. **Web canvas** (desktop). Needs 2.
 6. **Web phone editor and ticket step.** Needs 2.
@@ -96,4 +95,4 @@ Entry: the project's ••• menu → **Workflow**, beside Statuses. No new pa
 
 ## 8. Version
 
-With the default graph, claim, submit and review behave as today. `move_ticket`, though, is free today between statuses that aren't Done, and the default graph has no `move` arrows, so an agent that moves tickets by hand starts getting 409s. That breaks an API agents call, so by `docs/versioning.md` it is a **major** raise (3.0.0), which needs the owner's agreement. The way to keep it minor is a default graph that also has `move` arrows between every pair of non-Done steps, which keeps today's freedom but clutters every canvas.
+With the default graph, claim, submit and review behave as today, and `move_ticket` stays free, so nothing an agent calls today is refused: a **minor** raise (a new feature). A refusal only comes once a person draws a graph that differs from the default.
