@@ -12,7 +12,7 @@
 }
 
 .track[aria-checked='true'] {
-  background: var(--accent);
+  background: var(--switch-on);
 }
 
 .track:disabled {
@@ -29,10 +29,13 @@
   border-radius: var(--radius-full);
   background: var(--knob);
   box-shadow: var(--shadow-knob);
-  transition: transform var(--duration-base) var(--ease-spring);
+  transition:
+    transform var(--duration-base) var(--ease-spring),
+    background-color var(--duration-fast) ease-out;
 }
 
 .track[aria-checked='true'] .knob {
+  background: var(--switch-on-knob);
   transform: translateX(18px);
 }
 

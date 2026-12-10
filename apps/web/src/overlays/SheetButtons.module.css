@@ -38,10 +38,8 @@
 @media (width < 768px),
   (pointer: coarse) and (device-width < 600px),
   (pointer: coarse) and (device-height < 600px) {
-  /* UIKit tints a sheet's bar buttons. */
   .text {
     min-height: var(--touch-target);
-    color: var(--accent-text);
     font-size: 17px;
   }
 

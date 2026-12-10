@@ -17,8 +17,11 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
 - Type is Figtree (`--font-sans`), which the app ships; the system font shows only until it has
   loaded, and for letters Figtree lacks. Phone sizes follow iOS: 34px bold large title, 17px
   semibold bar titles, 16px+ in fields so iOS never zooms.
-- Colors are Apple's system grays and indigo tint. Text keeps WCAG AA (4.5:1), icons and lines that
-  carry meaning keep 3:1; `test/regression/*contrast*` checks every pair.
+- Colors are Apple's system grays, and controls take the app's ink, as the floating New ticket
+  does: an on switch, a focused field, sheet bar buttons, action sheet choices and menu checks.
+  Indigo (`--accent`) is kept for marks (today, a drop target, progress), never a system tint on a
+  control, so a sheet looks like the screen it rises over. Text keeps WCAG AA (4.5:1), icons and
+  lines that carry meaning keep 3:1; `test/regression/*contrast*` checks every pair.
 - Shapes are round and concentric: pill buttons (`--radius-full`), 10–14px cards and controls,
   28px phone sheets with a grabber. An inner radius is the outer one minus the padding.
 - Glass (`--bar-bg`, `--glass-filter`) only for bars that float over content. The phone's nav bar
@@ -31,7 +34,7 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
   so use a token and never a color that only works on white. Dark is Apple's: a black page with
   everything on it raised a step (#1C1C1E cards, #2C2C2E fills); a gray area holding white cards
   (a phone sheet, a board column) raises its cards with the `--grouped-*` tokens. White on a
-  color is `--text-on-tint`, tinted text `--accent-text`, focus rings `--focus-ring`. Status and
+  color is `--text-on-tint`, indigo text `--accent-text`, focus rings `--focus-ring`. Status and
   label and project colors are data: draw them through `markColor` (`ColorMark` for a square) /
   `chipTextColor`, which keep them readable on dark, never as a raw inline style. Shadows vanish on black, so raised things there also take a hairline.
 
@@ -44,8 +47,9 @@ UI change keeps them. Values live in `apps/web/src/design/tokens.css`: use a tok
 - Phone first at 375px, then check 1280px. Respect the safe areas (`--safe-*`).
 - One primary action per screen, within thumb reach on phones: a screen's New ticket is a round
   floating button at the bottom right (`BottomBar floating`).
-- Phone sheets float 8px clear of the screen's edges, gray with white borderless cards, tinted
-  Close/Cancel, and a bar line only once content scrolls under it; put typed fields in a white card.
+- Phone sheets float 8px clear of the screen's edges, gray with white borderless cards, Close/Cancel
+  in ink, and a bar line only once content scrolls under it; put typed fields in a white card.
+  Action sheets are white cards with choices in ink, a destructive one red.
 - Use the system patterns already in the app: navigation stack with large titles, inset grouped
   lists, segmented controls, sheets, action sheets for choices, swipe actions on rows.
 
