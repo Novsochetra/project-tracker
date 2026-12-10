@@ -46,6 +46,7 @@ const readsOf = (world: AWorld): [string, string][] => [
   ['GET', '/api/projects/mob'],
   ['GET', '/api/projects/MOB/board'],
   ['GET', '/api/projects/MOB/tickets'],
+  ['GET', '/api/projects/MOB/workflow'],
   ['GET', '/api/tickets/MOB-1'],
   ['GET', '/api/tickets/mob-1'],
   ['GET', `/api/attachments/${world.ticketFile}/file`],
@@ -56,16 +57,17 @@ const readsOf = (world: AWorld): [string, string][] => [
 
 const writesOf = (world: AWorld): [string, string, unknown?][] => [
   ['PATCH', '/api/projects/MOB', { name: 'Mine now' }],
-  ['POST', '/api/projects/MOB/tickets', { title: 'Mine now' }],
+  ['POST', '/api/projects/MOB/tickets', { title: 'Mine now', newLabels: ['Mine'] }],
   ['POST', '/api/projects/MOB/statuses', { name: 'Mine', category: 'todo' }],
   ['PUT', '/api/projects/MOB/statuses/order', { ids: world.statusIds }],
+  ['PUT', '/api/projects/MOB/workflow', { version: 0, steps: [], arrows: [] }],
   ['POST', '/api/projects/MOB/claim'],
   ['PATCH', `/api/statuses/${world.statusIds[0]}`, { name: 'Mine' }],
   ['POST', '/api/projects/MOB/labels', { name: 'Mine' }],
   ['PUT', '/api/projects/MOB/labels/order', { ids: [world.labelId] }],
   ['PATCH', `/api/labels/${world.labelId}`, { name: 'Mine' }],
   ['DELETE', `/api/labels/${world.labelId}`],
-  ['PATCH', '/api/tickets/MOB-1', { title: 'Mine now' }],
+  ['PATCH', '/api/tickets/MOB-1', { title: 'Mine now', newLabels: ['Mine'] }],
   ['POST', '/api/tickets/MOB-1/move', { statusId: world.statusIds[1] }],
   ['POST', '/api/tickets/MOB-1/comments', { text: 'Hello' }],
   ['POST', '/api/tickets/MOB-1/claim'],
@@ -86,6 +88,7 @@ const personOnlyPaths = (world: AWorld) =>
     'PATCH /api/projects/MOB',
     'DELETE /api/projects/MOB',
     'PUT /api/projects/MOB/labels/order',
+    'PUT /api/projects/MOB/workflow',
     `PATCH /api/labels/${world.labelId}`,
     `DELETE /api/labels/${world.labelId}`,
     'DELETE /api/tickets/MOB-1',
@@ -190,6 +193,8 @@ describe.each(DIALECTS)("one user's projects stay theirs (%s)", (dialect) => {
   });
 
   it("answers 404 to B for every change to A's project and changes nothing", async () => {
+    const labelsOfA = () => api.db.selectFrom('labels').selectAll().orderBy('id').execute();
+    const labelsBefore = await labelsOfA();
     for (const auth of userB.auths) {
       for (const [method, path, body] of writesOf(world)) {
         const response = await request(auth, method, path, body);
@@ -199,6 +204,7 @@ describe.each(DIALECTS)("one user's projects stay theirs (%s)", (dialect) => {
 
     const ticket = await userA.person<{ ticket: { title: string } }>('GET', '/api/tickets/MOB-1');
     expect(ticket.body.ticket.title).toBe('Crash');
+    expect(await labelsOfA()).toEqual(labelsBefore);
     expect(
       (await request(userA.auth, 'GET', `/api/attachments/${world.ticketFile}/file`)).status,
     ).toBe(200);

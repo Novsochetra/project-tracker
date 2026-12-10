@@ -31,11 +31,15 @@ export function arrowNames(workflow: Workflow): string[] {
   );
 }
 
+// What claim, submit and review do without a drawn graph (shared defaultWorkflow).
 export const DEFAULT_ARROWS = [
   'To do -claim-> In progress',
+  'To do -submit-> Need review',
   'In progress -submit-> Need review',
+  'Need review -submit-> Need review',
   'Need review -approve-> Reviewed',
   'Need review -request_changes-> To do',
+  'Reviewed -submit-> Need review',
 ];
 
 export interface GraphSketch {

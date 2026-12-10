@@ -1,59 +1,67 @@
-import type { Status, StatusCategory } from '../domain/status';
-import { isDoneCategory } from '../domain/status';
-import type {
-  WorkflowAction,
-  WorkflowArrow,
-  WorkflowDraft,
-  WorkflowDraftArrow,
-  WorkflowDraftStep,
-  WorkflowStep,
+import { isDoneCategory, type Status } from '../domain/status';
+import {
+  WORKFLOW_ACTIONS,
+  type WorkflowAction,
+  type WorkflowArrow,
+  type WorkflowDraft,
+  type WorkflowDraftArrow,
+  type WorkflowDraftStep,
+  type WorkflowStep,
 } from '../domain/workflow';
-import { findStatusByCategory, resolveStatus, sortStatuses } from './statuses';
+import { resolveStatus, sortStatuses } from './statuses';
 
 // How far apart steps are laid left to right on the canvas.
 export const WORKFLOW_STEP_SPACING = 320;
-
-interface DefaultArrow {
-  from: StatusCategory;
-  action: WorkflowAction;
-  to: StatusCategory;
-}
-
-// The flow every project had before workflows (architecture §1.2).
-const DEFAULT_ARROWS: readonly DefaultArrow[] = [
-  { from: 'todo', action: 'claim', to: 'in_progress' },
-  { from: 'in_progress', action: 'submit', to: 'in_review' },
-  { from: 'in_review', action: 'approve', to: 'reviewed' },
-  { from: 'in_review', action: 'request_changes', to: 'todo' },
-];
 
 // Ids made from the status ids, which are unique across projects, so the same statuses always
 // give the same draft and the server can store it as it is.
 const stepIdOf = (status: Pick<Status, 'id'>): string => `step-${status.id}`;
 
-function defaultArrow(
-  statuses: readonly Status[],
-  { from, action, to }: DefaultArrow,
-): WorkflowDraftArrow[] {
-  const source = findStatusByCategory(statuses, from);
-  if (!source) return [];
+type Targets = Partial<Record<WorkflowAction, Status>>;
 
-  const target = resolveStatus(statuses, to);
-  if (target.id === source.id || isDoneCategory(target.category)) return [];
+// Where each action took a ticket from a status before workflows (architecture §1.2): claim from
+// To do to In progress, and in In progress it stays; submit from any status but Done; review from
+// Need review. A target that is the status itself is an arrow back to its own step: the action
+// writes what it writes and the ticket stays.
+function targetsOf(status: Status, statuses: readonly Status[], claimed: Set<string>): Targets {
+  const { category } = status;
+  if (isDoneCategory(category)) return {};
 
-  const fromStepId = stepIdOf(source);
+  const claim = category === 'todo' ? resolveStatus(statuses, 'in_progress') : undefined;
+  const resumes = category === 'in_progress' && !claimed.has(status.id);
+  const reviews = category === 'in_review';
 
-  return [
-    {
-      id: `${fromStepId}-${action}`,
-      fromStepId,
-      toStepId: stepIdOf(target),
-      action,
-      condition: '',
-    },
-  ];
+  return {
+    claim: claim ?? (resumes ? status : undefined),
+    submit: resolveStatus(statuses, 'in_review'),
+    approve: reviews ? resolveStatus(statuses, 'reviewed') : undefined,
+    request_changes: reviews ? resolveStatus(statuses, 'todo') : undefined,
+  };
 }
 
+function arrowsOf(status: Status, targets: Targets): WorkflowDraftArrow[] {
+  const fromStepId = stepIdOf(status);
+
+  return WORKFLOW_ACTIONS.flatMap((action) => {
+    const target = targets[action];
+    // Only a person moves a ticket to Done.
+    if (!target || isDoneCategory(target.category)) return [];
+
+    return [
+      {
+        id: `${fromStepId}-${action}`,
+        fromStepId,
+        toStepId: stepIdOf(target),
+        action,
+        condition: '',
+      },
+    ];
+  });
+}
+
+// One step per status, laid left to right in status order, and arrows that do exactly what claim,
+// submit and review did before workflows, so nothing an agent does changes until the person draws
+// their own graph. At most three arrows a step, so 40 steps stay within the 120 arrows.
 export function defaultWorkflow(statuses: readonly Status[]): WorkflowDraft {
   const sorted = sortStatuses(statuses);
   const steps: WorkflowDraftStep[] = sorted.map((status, index) => ({
@@ -64,8 +72,12 @@ export function defaultWorkflow(statuses: readonly Status[]): WorkflowDraft {
     x: index * WORKFLOW_STEP_SPACING,
     y: 0,
   }));
+  // Every To do claims into the same status, whose own claim then resumes rather than moves.
+  const hasTodo = sorted.some((status) => status.category === 'todo');
+  const claimed = new Set(hasTodo ? [resolveStatus(sorted, 'in_progress').id] : []);
+  const arrows = sorted.flatMap((status) => arrowsOf(status, targetsOf(status, sorted, claimed)));
 
-  return { steps, arrows: DEFAULT_ARROWS.flatMap((arrow) => defaultArrow(sorted, arrow)) };
+  return { steps, arrows };
 }
 
 type Placed = Pick<WorkflowStep, 'x' | 'y' | 'position'>;

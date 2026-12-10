@@ -80,15 +80,14 @@ const isDoneStep = (step: WorkflowDraftStep, { statusOf }: ArrowContext): boolea
   return category !== undefined && isDoneCategory(category);
 };
 
-// Only a person moves a ticket to Done, and only their word takes it out (architecture §1.2).
+// Only a person moves a ticket to Done, and only their word takes it out (architecture §1.2). An
+// arrow back to its own step is allowed: the action does its write and the ticket stays.
 function arrowProblem(arrow: WorkflowDraftArrow, context: ArrowContext): string | null {
   const from = context.stepOf(arrow.fromStepId);
   const to = context.stepOf(arrow.toStepId);
   if (!from || !to) return "An arrow starts or ends at a step that isn't in the workflow.";
 
   if (!WORKFLOW_ACTIONS.includes(arrow.action)) return 'An arrow has an action the tracker lacks.';
-
-  if (from.id === to.id) return `An arrow can't lead from ${from.name.trim()} back to itself.`;
 
   if (isDoneStep(to, context)) {
     return `No arrow can lead into ${to.name.trim()}: only a person moves a ticket to Done.`;

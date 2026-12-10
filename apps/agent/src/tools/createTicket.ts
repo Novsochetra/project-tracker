@@ -9,7 +9,7 @@ import {
   statusName,
   title,
 } from './fields';
-import { chooseLabels, labelFields } from './labelsByName';
+import { assertLabelsMade, chooseLabels, labelFields } from './labelsByName';
 import { statusByName } from './statusByName';
 import { defineTool } from './tool';
 
@@ -46,6 +46,7 @@ export const createTicket = defineTool({
     });
     const shown =
       choice.newLabels.length > 0 ? (await client.getProject(input.project)).labels : labels;
+    assertLabelsMade(ticket, shown, choice.newLabels);
     const line = formatTicketLine(ticket, statusNameOf(statuses, ticket.statusId), shown);
 
     return { text: `Created ${line}`, data: ticket };

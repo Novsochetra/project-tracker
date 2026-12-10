@@ -20,6 +20,9 @@ export const StatusManagerSheet = lazyWithPreload(() =>
 export const LabelManagerSheet = lazyWithPreload(() =>
   import('../features/labels/LabelManagerSheet').then((module) => module.LabelManagerSheet),
 );
+export const WorkflowSheet = lazyWithPreload(() =>
+  import('../features/workflow/WorkflowSheet').then((module) => module.WorkflowSheet),
+);
 export const ConnectSheet = lazyWithPreload(() =>
   import('../features/connect/ConnectSheet').then((module) => module.ConnectSheet),
 );

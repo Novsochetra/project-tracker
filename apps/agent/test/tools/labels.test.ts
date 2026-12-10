@@ -160,12 +160,15 @@ describe('labels in the tools', () => {
   });
 
   it('update_ticket with create_missing_labels keeps the known ones and names the rest', async () => {
-    const updateTicketApi = vi.fn(returns(ticket()));
-    const client = fakeClient({
-      getProject: returns(project([bug, ui])),
-      updateTicket: updateTicketApi,
-    });
-    await run(updateTicket, client, {
+    const release = label('l-v14', 'v1.4', -1);
+    const getProject = vi
+      .fn()
+      .mockImplementationOnce(returns(project([bug, ui])))
+      .mockImplementation(returns(project([release, bug, ui])));
+    const updated = ticket({ key: 'MOB-3', labelIds: ['l-v14', 'l-ui'] });
+    const updateTicketApi = vi.fn(returns(updated));
+    const client = fakeClient({ getProject, updateTicket: updateTicketApi });
+    const reply = await run(updateTicket, client, {
       ticket: 'MOB-3',
       labels: ['UI', 'v1.4'],
       create_missing_labels: true,
@@ -174,9 +177,38 @@ describe('labels in the tools', () => {
       labelIds: ['l-ui'],
       newLabels: ['v1.4'],
     });
-    await expect(run(updateTicket, client, { ticket: 'MOB-3', labels: ['v1.4'] })).rejects.toThrow(
-      'There is no label named "v1.4".',
+    expect(reply.text).toBe('Updated MOB-3: labels.');
+    await expect(run(updateTicket, client, { ticket: 'MOB-3', labels: ['v1.5'] })).rejects.toThrow(
+      'There is no label named "v1.5".',
     );
+  });
+
+  it('says so when an older tracker saved the ticket without the labels to make', async () => {
+    const createTicketApi = vi.fn(returns(ticket({ key: 'MOB-8', labelIds: ['l-bug'] })));
+    const older = fakeClient({
+      getProject: returns(project([bug, ui])),
+      createTicket: createTicketApi,
+    });
+    const create = { project: 'MOB', title: 'Ship', labels: ['Bug', 'v1.4'] };
+    await expect(
+      run(createTicket, older, { ...create, create_missing_labels: true }),
+    ).rejects.toThrow(
+      'MOB-8 was saved without the labels "v1.4": this tracker can\'t make labels yet. ' +
+        'Update the tracker, or ask the User to add them.',
+    );
+
+    const updateTicketApi = vi.fn(returns(ticket({ key: 'MOB-3', labelIds: [] })));
+    const olderEdit = fakeClient({
+      getProject: returns(project([bug])),
+      updateTicket: updateTicketApi,
+    });
+    await expect(
+      run(updateTicket, olderEdit, {
+        ticket: 'MOB-3',
+        labels: ['v1.4'],
+        create_missing_labels: true,
+      }),
+    ).rejects.toThrow('MOB-3 was saved without the labels "v1.4"');
   });
 
   it('create_label makes a label by its name only', async () => {
