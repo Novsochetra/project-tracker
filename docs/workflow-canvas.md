@@ -67,10 +67,10 @@ Only agents are held to the graph. A person still drags a ticket anywhere on the
 ## 4. Agents (MCP and CLI)
 
 - `get_ticket`, `claim_ticket` and `claim_next_ticket` print a **Step** block after the project's and labels' instructions: the step's name and instructions, then the moves an agent can make from there, each with its tool, target and condition.
-- `submit_for_review`, `review_ticket` and `move_ticket` take an optional `to` (a step name). `move_ticket` takes a step name or a status name (the status's first step).
+- `claim_ticket`, `submit_for_review` and `review_ticket` take an optional `to` (a step name). `move_ticket` takes a `step` beside its `status`: a step name, or a status name (the status's first step). (Built: `to` went on `claim_ticket` too, since several claim arrows can leave a step, and `move_ticket` names its target `step`, as it isn't an arrow; architecture §4.)
 - New `get_workflow { project }` prints the whole graph as text, for an agent that plans ahead. `list_tickets` takes `reviewable: true` for tickets whose step has an approve or request-changes arrow out (what the review prompt lists, instead of the `in_review` category).
 - The `work` and `review` prompts stop naming statuses: "claim, follow the step's instructions, then take one of the moves the ticket lists".
-- `tracker` gets the same: `--to` on `submit`, `review` and `move`, `tracker workflow PROJECT`, `tracker list --reviewable`.
+- `tracker` gets the same: `--to` on `claim`, `submit` and `review`, `--step` on `move`, `tracker workflow PROJECT`, `tracker tickets PROJECT --reviewable` (the list command is `tickets`).
 
 ## 5. Web
 

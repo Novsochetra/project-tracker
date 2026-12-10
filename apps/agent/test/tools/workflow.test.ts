@@ -33,7 +33,7 @@ describe('claim_next_ticket', () => {
       project: 'MOB',
     });
     expect(reply).toEqual({
-      text: 'No tickets to claim in MOB: nothing is waiting in a To do status.',
+      text: 'No tickets to claim in MOB: no ticket is at a step that a claim move leads on from.',
       data: null,
     });
   });

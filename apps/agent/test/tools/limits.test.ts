@@ -1,4 +1,5 @@
 import {
+  claimTicketInput,
   COMMENT_TEXT_MAX,
   createCommentInput,
   createLabelInput,
@@ -13,11 +14,13 @@ import {
   TICKET_SEARCH_MAX,
   TICKET_TITLE_MAX,
   updateTicketInput,
+  WORKFLOW_STEP_NAME_MAX,
 } from '@tracker/shared';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { addComment } from '../../src/tools/addComment';
 import { attachFile } from '../../src/tools/attachFile';
+import { claimTicket } from '../../src/tools/claimTicket';
 import { createLabel } from '../../src/tools/createLabel';
 import { createTicket } from '../../src/tools/createTicket';
 import { listTickets } from '../../src/tools/listTickets';
@@ -48,6 +51,9 @@ const FIELDS: Array<[Tool, string, z.ZodObject, number]> = [
   [submitForReview, 'next', submitWorkInput, REPORT_TEXT_MAX],
   [reviewTicket, 'summary', reviewInput, REPORT_TEXT_MAX],
   [createLabel, 'name', createLabelInput, LABEL_NAME_MAX],
+  [claimTicket, 'to', claimTicketInput, WORKFLOW_STEP_NAME_MAX],
+  [submitForReview, 'to', submitWorkInput, WORKFLOW_STEP_NAME_MAX],
+  [reviewTicket, 'to', reviewInput, WORKFLOW_STEP_NAME_MAX],
 ];
 
 describe('MCP tool text limits', () => {

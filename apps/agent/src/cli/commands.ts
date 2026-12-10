@@ -6,6 +6,7 @@ import { createLabel } from '../tools/createLabel';
 import { createTicket } from '../tools/createTicket';
 import { TICKET_KEY } from '../tools/fields';
 import { getTicket } from '../tools/getTicket';
+import { getWorkflow } from '../tools/getWorkflow';
 import { listProjects } from '../tools/listProjects';
 import { listStatuses } from '../tools/listStatuses';
 import { listTickets } from '../tools/listTickets';
@@ -15,6 +16,7 @@ import { submitForReview } from '../tools/submitForReview';
 import type { Tool } from '../tools/tool';
 import { updateTicket } from '../tools/updateTicket';
 import type { CommandOption, CommandValues } from './options';
+import { UsageError } from './usageError';
 
 export interface Plan {
   tool: Tool;
@@ -34,6 +36,9 @@ export interface Command {
   required?: readonly CommandOption[];
   plan(args: readonly string[], options: CommandValues): Plan;
 }
+
+// Only a ticket's step has moves to choose from; claim_next_ticket takes the first.
+const CLAIM_TO_NEEDS_KEY = '--to needs a ticket key: claim MOB-3 --to STEP';
 
 const toNumber = (value: string | undefined): number | undefined =>
   value === undefined ? undefined : Number(value);
@@ -65,11 +70,21 @@ export const COMMANDS: readonly Command[] = [
     plan: ([project]) => ({ tool: listStatuses, input: { project } }),
   },
   {
-    name: 'tickets',
-    usage: 'tickets <PROJECT> [--status NAME] [--category CAT] [--label NAME] [--query Q]',
-    summary: "List a project's tickets, optionally filtered.",
+    name: 'workflow',
+    usage: 'workflow <PROJECT>',
+    summary: "Show a project's workflow: its steps, their instructions and the moves from each.",
     args: ['PROJECT'],
-    options: ['status', 'category', 'label', 'query'],
+    options: [],
+    plan: ([project]) => ({ tool: getWorkflow, input: { project } }),
+  },
+  {
+    name: 'tickets',
+    usage:
+      'tickets <PROJECT> [--status NAME] [--category CAT] [--label NAME] [--query Q] [--reviewable]',
+    summary:
+      "List a project's tickets, optionally filtered. --reviewable lists the work waiting for review.",
+    args: ['PROJECT'],
+    options: ['status', 'category', 'label', 'query', 'reviewable'],
     plan: ([project], options) => ({ tool: listTickets, input: { project, ...options } }),
   },
   {
@@ -122,15 +137,15 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: 'move',
-    usage: 'move <KEY> <STATUS NAME…> [--reopen]',
+    usage: 'move <KEY> [STATUS NAME…] [--step NAME] [--reopen]',
     summary:
-      'Move a ticket to a status (not Done: only a person does that). --reopen takes a ticket out of Done, only when the person told you to.',
-    args: ['KEY', 'STATUS NAME'],
+      "Move a ticket to a status, or to a workflow step with --step (not Done: only a person does that), when the person asks or the step's instructions say so. --reopen takes a ticket out of Done, only when the person told you to.",
+    args: ['KEY'],
     rest: true,
-    options: ['reopen'],
-    plan: ([ticket, ...status], { reopen }) => ({
+    options: ['step', 'reopen'],
+    plan: ([ticket, ...status], options) => ({
       tool: moveTicket,
-      input: { ticket, status: status.join(' '), reopen },
+      input: { ticket, ...(status.length > 0 ? { status: status.join(' ') } : {}), ...options },
     }),
   },
   {
@@ -157,30 +172,40 @@ export const COMMANDS: readonly Command[] = [
   },
   {
     name: 'claim',
-    usage: 'claim <PROJECT|KEY>',
-    summary: 'Claim the next To do ticket in a project, or one ticket, and move it to In progress.',
+    usage: 'claim <PROJECT|KEY> [--to STEP]',
+    summary:
+      'Claim the next ticket waiting in a project, or one ticket, along its claim move. --to names the step when a ticket lists several.',
     args: ['PROJECT|KEY'],
-    options: [],
-    plan: ([target = '']) =>
-      TICKET_KEY.test(target.trim())
-        ? { tool: claimTicket, input: { ticket: target } }
-        : { tool: claimNextTicket, input: { project: target } },
+    options: ['to'],
+    plan: ([target = ''], { to }) => {
+      if (TICKET_KEY.test(target.trim())) {
+        return { tool: claimTicket, input: { ticket: target, to } };
+      }
+
+      if (to !== undefined) {
+        throw new UsageError(CLAIM_TO_NEEDS_KEY, 'claim <PROJECT|KEY> [--to STEP]');
+      }
+
+      return { tool: claimNextTicket, input: { project: target } };
+    },
   },
   {
     name: 'submit',
-    usage: 'submit <KEY> --summary S [--files F] [--output O] [--next N]',
-    summary: 'Submit finished work for review.',
+    usage: 'submit <KEY> --summary S [--files F] [--output O] [--next N] [--to STEP]',
+    summary:
+      'Submit finished work for review along its submit move. --to names the step when the ticket lists several.',
     args: ['KEY'],
-    options: ['summary', 'files', 'output', 'next'],
+    options: ['summary', 'files', 'output', 'next', 'to'],
     required: ['summary'],
     plan: ([ticket], options) => ({ tool: submitForReview, input: { ticket, ...options } }),
   },
   {
     name: 'review',
-    usage: 'review <KEY> --verdict approved|changes_requested --rating 1-5 --summary S',
-    summary: 'Review a ticket in Need review.',
+    usage: 'review <KEY> --verdict approved|changes_requested --rating 1-5 --summary S [--to STEP]',
+    summary:
+      "Review a ticket waiting for review along the verdict's move. --to names the step when the ticket lists several.",
     args: ['KEY'],
-    options: ['verdict', 'rating', 'summary'],
+    options: ['verdict', 'rating', 'summary', 'to'],
     required: ['verdict', 'rating', 'summary'],
     plan: ([ticket], options) => ({
       tool: reviewTicket,

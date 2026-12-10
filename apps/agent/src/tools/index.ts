@@ -6,6 +6,7 @@ import { claimTicket } from './claimTicket';
 import { createLabel } from './createLabel';
 import { createTicket } from './createTicket';
 import { getTicket } from './getTicket';
+import { getWorkflow } from './getWorkflow';
 import { listProjects } from './listProjects';
 import { listStatuses } from './listStatuses';
 import { listTickets } from './listTickets';
@@ -18,6 +19,7 @@ import { updateTicket } from './updateTicket';
 export const TOOLS: readonly Tool[] = [
   listProjects,
   listStatuses,
+  getWorkflow,
   listTickets,
   getTicket,
   createTicket,
