@@ -56,7 +56,7 @@
 }
 
 .addRow {
-  color: var(--accent-text);
+  color: var(--ink);
   font-size: var(--size-input);
 }
 

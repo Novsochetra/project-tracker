@@ -2,6 +2,15 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.6.1 (2026-12-10)
+
+- Sheets, switches, focused fields and menus use the app's own ink instead of iOS's indigo, so they look like the screens they open over; the ••• menu is a white card like the app's other menus
+- On a phone every row, field and button in a sheet is one size, and Create and Save are as large as Cancel; the Account sheet no longer mixes three sizes
+
+## v2.6.0 (2026-12-09)
+
+- Remove project templates: a new project starts with the five default statuses, and the New project sheet has no Template row
+
 ## v2.5.2 (2026-12-02)
 
 - On a phone the frost under the nav bar is lighter, so more of what scrolls under it shows through (PT-305)

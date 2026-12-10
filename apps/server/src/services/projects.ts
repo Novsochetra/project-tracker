@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  DEFAULT_STATUSES,
   PROJECT_COLORS,
-  PROJECT_TEMPLATES,
   resolvePrefix,
   uniquePrefix,
   type createProjectInput,
@@ -82,7 +82,6 @@ export async function createProject(
   ctx: UserContext,
   input: CreateProjectValues,
 ): Promise<ProjectDetail> {
-  const template = PROJECT_TEMPLATES[input.template];
   const detail = await inTransaction(ctx, async (trx) => {
     const existing = await listProjectRows(trx, ctx.scope);
     const taken = new Set(await listProjectKeys(trx));
@@ -93,7 +92,7 @@ export async function createProject(
       key: uniquePrefix(resolvePrefix(input.key ?? '', input.name), taken),
       description: input.description ?? '',
       repo: input.repo ?? '',
-      instructions: input.instructions ?? template.instructions,
+      instructions: input.instructions ?? '',
       color: PROJECT_COLORS[existing.length % PROJECT_COLORS.length] ?? PROJECT_COLORS[0],
       nextNum: 1,
       createdAt: at,
@@ -103,7 +102,7 @@ export async function createProject(
       position: nextProjectPosition(existing),
       workflowVersion: 0,
     };
-    const statuses = statusRows(template.statuses, project.id, at);
+    const statuses = statusRows(DEFAULT_STATUSES, project.id, at);
     await insertProject(trx, project);
     await insertStatuses(trx, statuses);
     await addDefaultWorkflow(trx, statuses, at);

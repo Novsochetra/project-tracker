@@ -1,6 +1,5 @@
 import {
-  PROJECT_TEMPLATE_NAMES,
-  PROJECT_TEMPLATES,
+  DEFAULT_STATUSES,
   WORKFLOW_STEP_SPACING,
   WORKFLOW_STEPS_MAX,
   type ErrorBody,
@@ -32,25 +31,21 @@ describe.each(DIALECTS)('statuses and workflow steps (%s)', (dialect) => {
     detail.statuses.find((status) => status.category === category)!.id;
   const read = () => api.client().getWorkflow('MOB');
 
-  it('gives a project made from any template the default graph of its statuses', async () => {
-    for (const [index, template] of PROJECT_TEMPLATE_NAMES.entries()) {
-      const key = `T${index}`;
-      await api.client().createProject({ name: `Template ${index}`, key, template });
-      const workflow = await api.client().getWorkflow(key);
-      const names = PROJECT_TEMPLATES[template].statuses.map((status) => status.name);
-      const [todo, doing, review, reviewed] = names;
+  it('gives a new project the default graph of its statuses', async () => {
+    const workflow = await read();
+    const names = DEFAULT_STATUSES.map((status) => status.name);
+    const [todo, doing, review, reviewed] = names;
 
-      expect(workflow.steps.map((step) => step.name)).toEqual(names);
-      expect(arrowNames(workflow)).toEqual([
-        `${todo} -claim-> ${doing}`,
-        `${todo} -submit-> ${review}`,
-        `${doing} -submit-> ${review}`,
-        `${review} -submit-> ${review}`,
-        `${review} -approve-> ${reviewed}`,
-        `${review} -request_changes-> ${todo}`,
-        `${reviewed} -submit-> ${review}`,
-      ]);
-    }
+    expect(workflow.steps.map((step) => step.name)).toEqual(names);
+    expect(arrowNames(workflow)).toEqual([
+      `${todo} -claim-> ${doing}`,
+      `${todo} -submit-> ${review}`,
+      `${doing} -submit-> ${review}`,
+      `${review} -submit-> ${review}`,
+      `${review} -approve-> ${reviewed}`,
+      `${review} -request_changes-> ${todo}`,
+      `${reviewed} -submit-> ${review}`,
+    ]);
   });
 
   it('adds a step named after a new status, with no arrows, after the last step', async () => {

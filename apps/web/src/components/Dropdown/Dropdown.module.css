@@ -57,7 +57,7 @@
 
 .check {
   flex: none;
-  color: var(--accent-text);
+  color: var(--ink);
 }
 
 @media (width < 768px),
