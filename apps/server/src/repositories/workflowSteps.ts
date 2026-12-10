@@ -21,19 +21,21 @@ export const listArrowRows = (db: Db, projectId: string): Promise<WorkflowArrowR
     .execute();
 
 export async function insertStepRows(db: Db, rows: readonly WorkflowStepRow[]): Promise<void> {
-  if (rows.length > 0)
+  if (rows.length > 0) {
     await db
       .insertInto('workflowSteps')
       .values([...rows])
       .execute();
+  }
 }
 
 export async function insertArrowRows(db: Db, rows: readonly WorkflowArrowRow[]): Promise<void> {
-  if (rows.length > 0)
+  if (rows.length > 0) {
     await db
       .insertInto('workflowArrows')
       .values([...rows])
       .execute();
+  }
 }
 
 export async function updateStepRow(

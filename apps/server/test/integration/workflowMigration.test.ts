@@ -7,7 +7,7 @@ import type { Db } from '../../src/db/schema';
 import { createBroadcaster } from '../../src/events/broadcaster';
 import { createMemoryStorage } from '../../src/storage/memoryStorage';
 import { clientFor, DIALECTS, openEmptyDatabase } from '../helpers/server';
-import { arrowNames, DEFAULT_ARROWS } from '../helpers/workflow';
+import { arrowNames } from '../helpers/workflow';
 
 const WORKFLOW = '0041_workflow';
 const BEFORE = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < WORKFLOW));
@@ -75,11 +75,24 @@ describe.each(DIALECTS)('migration 0041 on a tracker in use (%s)', (dialect) => 
         ]),
       );
       expect(mob.steps.map((step) => step.x)).toEqual([0, 320, 640, 960, 1280]);
-      expect(arrowNames(mob)).toEqual(DEFAULT_ARROWS);
-      expect(mob.arrows.map((arrow) => arrow.position)).toEqual([0, 1, 2, 3]);
+      // What claim, submit and review did before 0041, written out: the backfill is frozen.
+      expect(mob.arrows.map((arrow) => [arrow.id, arrow.toStepId])).toEqual([
+        ['step-p-mob-todo-claim', 'step-p-mob-in_progress'],
+        ['step-p-mob-todo-submit', 'step-p-mob-in_review'],
+        ['step-p-mob-in_progress-submit', 'step-p-mob-in_review'],
+        ['step-p-mob-in_review-submit', 'step-p-mob-in_review'],
+        ['step-p-mob-in_review-approve', 'step-p-mob-reviewed'],
+        ['step-p-mob-in_review-request_changes', 'step-p-mob-todo'],
+        ['step-p-mob-reviewed-submit', 'step-p-mob-in_review'],
+      ]);
+      expect(mob.arrows.map((arrow) => arrow.position)).toEqual([0, 1, 2, 3, 4, 5, 6]);
 
       const blog = await client.getWorkflow('BLOG');
-      expect(arrowNames(blog)).toEqual(['Ideas -claim-> Drafting']);
+      expect(arrowNames(blog)).toEqual([
+        'Ideas -claim-> Drafting',
+        'Ideas -submit-> Drafting',
+        'Drafting -submit-> Drafting',
+      ]);
       expect(await client.getWorkflow('EMPTY')).toEqual({ version: 0, steps: [], arrows: [] });
       expect((await client.getTicket('MOB-1')).ticket.stepId).toBeNull();
     } finally {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { STATUS_CATEGORIES } from '../src/domain/status';
+import { WORKFLOW_ARROWS_MAX, WORKFLOW_STEPS_MAX } from '../src/domain/workflow';
 import {
   WORKFLOW_STEP_SPACING,
   arrowsFrom,
@@ -29,52 +31,80 @@ describe('defaultWorkflow', () => {
     expect(steps.every((one) => one.instructions === '')).toBe(true);
   });
 
-  it("draws today's flow: claim, submit, approve and request changes", () => {
+  it('draws what claim, submit and review do today, an arrow back to its step where they stay', () => {
     expect(moves()).toEqual([
       ['step-todo', 'claim', 'step-in_progress'],
+      ['step-todo', 'submit', 'step-in_review'],
       ['step-in_progress', 'submit', 'step-in_review'],
+      ['step-in_review', 'submit', 'step-in_review'],
       ['step-in_review', 'approve', 'step-reviewed'],
       ['step-in_review', 'request_changes', 'step-todo'],
+      ['step-reviewed', 'submit', 'step-in_review'],
     ]);
   });
 
-  it('goes to the first status of a category, as resolveStatus does', () => {
-    const statuses = [...STATUSES, status('backlog', 'todo', -1)];
-
-    expect(moves(statuses)).toContainEqual(['step-in_review', 'request_changes', 'step-backlog']);
-    expect(moves(statuses)).toContainEqual(['step-backlog', 'claim', 'step-in_progress']);
-  });
-
-  it("uses resolveStatus's fallbacks when a category is missing", () => {
+  it('claims from every To do status, and resumes in an In progress status no claim leads to', () => {
     const statuses = [
-      status('todo', 'todo', 0),
-      status('doing', 'in_progress', 1),
-      status('checked', 'reviewed', 2),
-      status('done', 'done', 3),
+      status('backlog', 'todo', 0),
+      status('todo', 'todo', 1),
+      status('doing', 'in_progress', 2),
+      status('blocked', 'in_progress', 3),
+      status('review', 'in_review', 4),
+      status('done', 'done', 5),
     ];
 
     expect(moves(statuses)).toEqual([
+      ['step-backlog', 'claim', 'step-doing'],
+      ['step-backlog', 'submit', 'step-review'],
       ['step-todo', 'claim', 'step-doing'],
-      ['step-doing', 'submit', 'step-checked'],
+      ['step-todo', 'submit', 'step-review'],
+      ['step-doing', 'submit', 'step-review'],
+      ['step-blocked', 'claim', 'step-blocked'],
+      ['step-blocked', 'submit', 'step-review'],
+      ['step-review', 'submit', 'step-review'],
+      ['step-review', 'approve', 'step-review'],
+      ['step-review', 'request_changes', 'step-backlog'],
     ]);
   });
 
-  it('leaves out an arrow whose source is missing, that leads to itself or into Done', () => {
-    const noReviewed = [
-      status('todo', 'todo', 0),
-      status('doing', 'in_progress', 1),
-      status('check', 'in_review', 2),
-      status('done', 'done', 3),
+  it("uses resolveStatus's fallbacks in a project with no Need review", () => {
+    const blog = [
+      status('ideas', 'todo', 0),
+      status('drafting', 'in_progress', 1),
+      status('published', 'done', 2),
     ];
 
-    expect(moves(noReviewed)).toEqual([
-      ['step-todo', 'claim', 'step-doing'],
-      ['step-doing', 'submit', 'step-check'],
-      ['step-check', 'request_changes', 'step-todo'],
+    expect(moves(blog)).toEqual([
+      ['step-ideas', 'claim', 'step-drafting'],
+      ['step-ideas', 'submit', 'step-drafting'],
+      ['step-drafting', 'submit', 'step-drafting'],
     ]);
-    expect(moves([status('todo', 'todo', 0), status('done', 'done', 1)])).toEqual([]);
-    expect(moves([status('doing', 'in_progress', 0), status('done', 'done', 1)])).toEqual([]);
+  });
+
+  it('never draws an arrow into or out of Done', () => {
+    expect(moves([status('done', 'done', 0), status('todo', 'todo', 1)])).toEqual([
+      ['step-todo', 'claim', 'step-todo'],
+      ['step-todo', 'submit', 'step-todo'],
+    ]);
+    expect(moves([status('done', 'done', 0), status('shipped', 'done', 1)])).toEqual([]);
     expect(defaultWorkflow([])).toEqual({ steps: [], arrows: [] });
+  });
+
+  it('stays within the arrow limit and the rules for 40 statuses of any categories', () => {
+    const patterns = [
+      ...STATUS_CATEGORIES.map((category) => () => category),
+      (index: number) => STATUS_CATEGORIES[index % STATUS_CATEGORIES.length]!,
+      (index: number) => STATUS_CATEGORIES[(index * 7) % 4]!,
+    ];
+    for (const pattern of patterns) {
+      const statuses = Array.from({ length: WORKFLOW_STEPS_MAX }, (_, index) =>
+        status(`s${index}`, pattern(index), index),
+      );
+      const draft = defaultWorkflow(statuses);
+
+      expect(draft.arrows.length).toBeLessThanOrEqual(WORKFLOW_ARROWS_MAX);
+      expect(validateWorkflow(draft, statuses)).toBeNull();
+    }
   });
 
   it('gives a graph validateWorkflow accepts, with ids that fit the API', () => {

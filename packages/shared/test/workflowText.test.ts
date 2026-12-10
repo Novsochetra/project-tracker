@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WORKFLOW_ACTION_LABELS, WORKFLOW_ACTIONS } from '../src/domain/workflow';
 import { chooseArrow } from '../src/logic/workflowChoice';
 import { movesSentence, workflowStepText } from '../src/logic/workflowText';
-import { ARROWS, GRAPH, STEPS } from './workflowFixtures';
+import { ARROWS, GRAPH, STEPS, arrow } from './workflowFixtures';
 
 const ticket = (statusId: string, stepId: string | null = null) => ({
   key: 'MOB-1',
@@ -106,6 +106,24 @@ describe('chooseArrow', () => {
 describe('movesSentence', () => {
   it('lists the moves from a step', () => {
     expect(movesSentence(GRAPH, 'todo')).toBe('From there an agent can: claim → Write tests.');
+  });
+
+  it('says the ticket stays for an arrow back to its own step', () => {
+    const graph = { ...GRAPH, arrows: [arrow('build', 'submit', 'build')] };
+
+    expect(movesSentence(graph, 'build')).toBe(
+      'From there an agent can: submit → stays at Implement.',
+    );
+    expect(workflowStepText(STEPS[2]!, graph).at(-1)).toBe(
+      '- submit_for_review → stays at Implement',
+    );
+    expect(
+      chooseArrow({ ticket: ticket('in_progress', 'build'), graph, action: 'submit' }),
+    ).toMatchObject({
+      ok: true,
+      from: STEPS[2],
+      to: STEPS[2],
+    });
   });
 });
 
