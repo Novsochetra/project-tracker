@@ -1,4 +1,10 @@
-import type { ErrorBody, ProjectDetail, TicketDetail, Workflow } from '@tracker/shared';
+import {
+  defaultWorkflow,
+  type ErrorBody,
+  type ProjectDetail,
+  type TicketDetail,
+  type Workflow,
+} from '@tracker/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { agent, eventTexts, statusOf } from '../helpers/fixtures';
 import { DIALECTS, useTestServer } from '../helpers/server';
@@ -86,6 +92,21 @@ describe.each(DIALECTS)('workflow arrows (%s)', (dialect) => {
           step: stepOf('Need review'),
         });
       }
+    });
+
+    // resolveStatus falls back from Need review to Reviewed, then to In progress itself.
+    it('submits in place in a project with no Need review or Reviewed', async () => {
+      await api.client().deleteStatus(statusOf(project, 'in_review').id);
+      await api.client().deleteStatus(statusOf(project, 'reviewed').id);
+      const { statuses } = await api.client().getProject('MOB');
+      const { version } = await api.client().getWorkflow('MOB');
+      await api.client().saveWorkflow('MOB', { version, ...defaultWorkflow(statuses) });
+      const doing = statusOf(project, 'in_progress').id;
+      await api.client().createTicket('MOB', { title: 'Busy', statusId: doing });
+
+      const detail = await worker().submitForReview('MOB-1', { summary: 'Fixed' });
+      expect(detail.ticket.statusId).toBe(doing);
+      expect(eventTexts(detail).at(-1)).toBe('submitted the work');
     });
 
     it('still refuses a claim of a ticket waiting for review', async () => {
