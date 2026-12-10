@@ -1,4 +1,4 @@
-import { findLabelByName, sortLabels, type Label } from '@tracker/shared';
+import { findLabelByName, sortLabels, type Label, type Ticket } from '@tracker/shared';
 import { ToolError } from '../errors';
 
 const MAKE_ONE =
@@ -51,6 +51,27 @@ export function chooseLabels(
   }
 
   return choice;
+}
+
+// A tracker from before agents made labels drops newLabels unread and saves the ticket without
+// them, so the reply would claim labels the ticket doesn't have.
+export function assertLabelsMade(
+  ticket: Pick<Ticket, 'key' | 'labelIds'>,
+  labels: readonly Label[] | undefined,
+  names: readonly string[],
+): void {
+  const missing = names.filter((name) => {
+    const label = findLabelByName(labels ?? [], name);
+
+    return !label || !(ticket.labelIds ?? []).includes(label.id);
+  });
+  if (missing.length === 0) return;
+
+  const list = missing.map((name) => `"${name}"`).join(', ');
+  throw new ToolError(
+    `${ticket.key} was saved without the labels ${list}: this tracker can't make labels yet. ` +
+      'Update the tracker, or ask the User to add them.',
+  );
 }
 
 // Sent only when there are some, so a tracker from before agents made labels reads the same body.
