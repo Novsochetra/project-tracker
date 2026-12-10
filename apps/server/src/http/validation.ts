@@ -1,4 +1,5 @@
 import { zValidator } from '@hono/zod-validator';
+import { createMiddleware } from 'hono/factory';
 import { z, type ZodType } from 'zod';
 import { invalidInput } from '../errors';
 import { withoutNulInJson } from '../withoutNul';
@@ -27,3 +28,11 @@ export const jsonBodyAsSent = <T extends ZodType>(schema: T) =>
 
 export const queryParams = <T extends ZodType>(schema: T) =>
   zValidator('query', droppingNul(schema), rejectInvalid);
+
+// For a body that may be left out: a client can send JSON's Content-Type with no body at all,
+// which the validator would refuse as malformed JSON. The validator parses the text Hono keeps of
+// the body, so that text becomes `{}`. limitBodies bounds the read.
+export const emptyBodyAsObject = createMiddleware(async (context, next) => {
+  if ((await context.req.text()).trim() === '') context.req.bodyCache.text = Promise.resolve('{}');
+  await next();
+});

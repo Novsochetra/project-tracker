@@ -41,7 +41,7 @@ describe.each(DIALECTS)('moves to a workflow step (%s)', (dialect) => {
     expect(back).toMatchObject({ statusId: status('in_progress'), stepId: step('Write tests') });
     expect(back.rank).toBe(moved.rank);
     expect(eventTexts(await api.client().getTicket('MOB-1')).slice(-2)).toEqual([
-      'changed status to In progress',
+      'changed status to In progress › Implement',
       'changed step to Write tests',
     ]);
 

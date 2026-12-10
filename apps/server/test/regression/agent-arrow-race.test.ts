@@ -81,6 +81,15 @@ describe.each(DIALECTS)(
       );
     });
 
+    // claim_next_ticket reads the tickets, then the statuses, then the graph, like the other calls.
+    it('refuses a claim of the next ticket once the person moved it on', async () => {
+      const reviewing = stepNamed(workflow, 'Need review');
+
+      await refusedWhile({ statusId: reviewing.statusId, stepId: reviewing.id }, (claude) =>
+        claude.claimNext('MOB'),
+      );
+    });
+
     it('refuses a review once the person sent the ticket back a step', async () => {
       const reviewing = stepNamed(workflow, 'Need review');
       await api.db

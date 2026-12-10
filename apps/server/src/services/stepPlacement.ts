@@ -5,7 +5,7 @@ import { invalidInput, notFound } from '../errors';
 import { listStepRows } from '../repositories/workflowSteps';
 import { assertMayLeave } from './doneTickets';
 import { requireStatusIn, type TicketScope } from './lookups';
-import { statusChangedText, stepChangedText } from './statusEvents';
+import { placeName, statusChangedText, stepChangedText } from './statusEvents';
 import type { PlannedChange } from './ticketChanges';
 import { assertMayEnter, enterStatus, eventEntry, type ActivityEntry } from './ticketWrites';
 
@@ -20,8 +20,9 @@ export interface Place {
   status: StatusRow;
   // Null for the status's first step.
   step: WorkflowStepRow | null;
-  // The move goes to another step of the status the ticket is in.
-  stepChanged: boolean;
+  movesWithinStatus: boolean;
+  // What the move's event calls it (placeName).
+  name: string;
 }
 
 // The step is looked up among the project's own, so another project's step is not found, as if it
@@ -38,30 +39,48 @@ async function placeAtStep(db: Db, scope: TicketScope, request: PlaceRequest): P
   }
 
   const stays = status.id === scope.ticket.statusId;
+  const stepsInStatus = steps.filter((candidate) => candidate.statusId === status.id).length;
 
-  return { status, step, stepChanged: stays && currentStep(scope.ticket, steps)?.id !== step.id };
+  return {
+    status,
+    step,
+    movesWithinStatus: stays && currentStep(scope.ticket, steps)?.id !== step.id,
+    name: placeName(status.name, step, stepsInStatus),
+  };
 }
 
-export async function placeOfMove(
+function placeInStatus(scope: TicketScope, statusId: string): Place {
+  const status = requireStatusIn(scope.statuses, statusId);
+
+  return { status, step: null, movesWithinStatus: false, name: status.name };
+}
+
+// For POST /tickets/:key/move, whose body always names a status.
+export async function requirePlace(
+  db: Db,
+  scope: TicketScope,
+  request: PlaceRequest & { statusId: string },
+): Promise<Place> {
+  return request.stepId === undefined
+    ? placeInStatus(scope, request.statusId)
+    : placeAtStep(db, scope, request);
+}
+
+async function placeOfMove(
   db: Db,
   scope: TicketScope,
   request: PlaceRequest,
 ): Promise<Place | null> {
   if (request.stepId !== undefined) return placeAtStep(db, scope, request);
-  if (request.statusId === undefined) return null;
 
-  return {
-    status: requireStatusIn(scope.statuses, request.statusId),
-    step: null,
-    stepChanged: false,
-  };
+  return request.statusId === undefined ? null : placeInStatus(scope, request.statusId);
 }
 
 const entersStatus = (scope: TicketScope, place: Place): boolean =>
   place.status.id !== scope.ticket.statusId;
 
 export const movesTicket = (scope: TicketScope, place: Place): boolean =>
-  entersStatus(scope, place) || place.stepChanged;
+  entersStatus(scope, place) || place.movesWithinStatus;
 
 // §1.2's Done rules: an agent leaves Done only on the person's word, and never puts a ticket in
 // Done, at any of its steps.
@@ -75,9 +94,11 @@ export function assertMayPlace(
 }
 
 export function placeEntries(scope: TicketScope, place: Place): ActivityEntry[] {
-  if (entersStatus(scope, place)) return [eventEntry(statusChangedText(place.status.name))];
+  if (entersStatus(scope, place)) return [eventEntry(statusChangedText(place.name))];
 
-  return place.step && place.stepChanged ? [eventEntry(stepChangedText(place.step.name))] : [];
+  return place.step && place.movesWithinStatus
+    ? [eventEntry(stepChangedText(place.step.name))]
+    : [];
 }
 
 // Without a step the write leaves stepId out, and writeTicket puts a ticket that changes status at
@@ -85,7 +106,6 @@ export function placeEntries(scope: TicketScope, place: Place): ActivityEntry[] 
 export const stepOfPlace = (place: Place): { stepId?: string } =>
   place.step ? { stepId: place.step.id } : {};
 
-// The status and step a ticket update names (PATCH /tickets/:key).
 export async function placeChange(
   db: Db,
   actor: Actor,

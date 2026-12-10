@@ -4,7 +4,7 @@ import type { ServiceContext } from '../../services/context';
 import { claimNext, claimTicket, reviewTicket, submitWork } from '../../services/workflow';
 import type { AppEnv } from '../env';
 import { userContext } from '../userContext';
-import { jsonBody } from '../validation';
+import { emptyBodyAsObject, jsonBody } from '../validation';
 
 export const workflowRoutes = (ctx: ServiceContext) =>
   new Hono<AppEnv>()
@@ -17,8 +17,8 @@ export const workflowRoutes = (ctx: ServiceContext) =>
 
       return detail ? context.json(detail) : context.body(null, 204);
     })
-    // The body is optional: a claim without one sends no Content-Type, and is read as {}.
-    .post('/tickets/:key/claim', jsonBody(claimTicketInput), async (context) =>
+    // The body is optional: older clients claim with none, with or without JSON's Content-Type.
+    .post('/tickets/:key/claim', emptyBodyAsObject, jsonBody(claimTicketInput), async (context) =>
       context.json(
         await claimTicket(
           userContext(ctx, context),

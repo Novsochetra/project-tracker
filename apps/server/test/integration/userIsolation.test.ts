@@ -68,7 +68,7 @@ const writesOf = (world: AWorld): [string, string, unknown?][] => [
   ['PATCH', '/api/tickets/MOB-1', { title: 'Mine now' }],
   ['POST', '/api/tickets/MOB-1/move', { statusId: world.statusIds[1] }],
   ['POST', '/api/tickets/MOB-1/comments', { text: 'Hello' }],
-  ['POST', '/api/tickets/MOB-1/claim', {}],
+  ['POST', '/api/tickets/MOB-1/claim'],
   ['POST', '/api/tickets/MOB-1/submit', { summary: 'Done' }],
   ['POST', '/api/tickets/MOB-1/review', { verdict: 'approved', rating: 5, summary: 'Fine' }],
   ['PATCH', `/api/activity/${world.commentId}`, { text: 'Mine now' }],
