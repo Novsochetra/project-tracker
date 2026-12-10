@@ -61,7 +61,7 @@
 
 .check {
   flex: none;
-  color: var(--accent-text);
+  color: var(--ink);
   animation: check-pop-in var(--duration-spring) var(--ease-spring) backwards;
 }
 

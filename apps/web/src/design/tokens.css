@@ -42,9 +42,14 @@
   --grouped-thumb: var(--thumb);
 
   --accent: #5856d6;
-  /* Tinted text (Close, Cancel, action sheet choices, today); the dark accent is too dim for it. */
+  /* Indigo text (today, an approved verdict); the dark accent is too dim for it. */
   --accent-text: var(--accent);
-  --focus-ring: var(--accent);
+  /* Controls take the app's own ink, as the floating New ticket does, not a system tint: an on
+     switch, a focused field, sheet bar buttons and action sheet choices (docs/architecture.md
+     §1.17), so sheets look like the screens they rise over. */
+  --focus-ring: var(--ink);
+  --switch-on: var(--ink);
+  --switch-on-knob: var(--knob);
   /* A project's done share on its progress bar: a mark, so 3:1 on the track (--fill-2). */
   --progress-done: var(--accent);
   /* Accent is 3.2:1 on Ink, too faint for the toast's Undo, so it takes a lighter tint of it. */
@@ -155,8 +160,8 @@
   --menu-line: color-mix(in srgb, var(--ink) 10%, transparent);
   --menu-highlight: var(--fill);
   --menu-pressed: var(--line);
-  /* A field's focus: a soft halo of the accent, as macOS draws it, not a hard ring. */
-  --focus-halo: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+  /* A field's focus: a soft halo of the ink, as macOS draws it, not a hard ring. */
+  --focus-halo: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 14%, transparent);
 
   /* A pressed control darkens a little as it shrinks, as UIKit's buttons do. */
   --dim-pressed: 0.88;
@@ -266,7 +271,8 @@
   --accent: #5e5ce6;
   --accent-text: #9c9aff;
   --accent-inverse: #a5a4ff;
-  --focus-ring: #7d7aff;
+  /* The on switch is white, as the New ticket is, so its knob turns black to stay apart. */
+  --switch-on-knob: #000000;
   --progress-done: #7d7aff;
   --link: #9c9aff;
   --link-hover: #b8b7ff;
@@ -307,7 +313,7 @@
   --menu-highlight: #3a3a3c;
   --menu-pressed: #48484a;
   --shadow-menu: 0 12px 40px -8px rgba(0, 0, 0, 0.6), 0 3px 10px rgba(0, 0, 0, 0.32);
-  --focus-halo: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 40%, transparent);
+  --focus-halo: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 28%, transparent);
 }
 
 @media (width < 768px),

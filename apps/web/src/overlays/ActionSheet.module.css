@@ -54,9 +54,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: var(--radius-sheet);
-  background: var(--bar-bg);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  background: var(--surface);
   touch-action: pan-y;
 }
 
@@ -69,14 +67,15 @@
   animation: global(fade-up) var(--duration-fade) var(--ease-out) backwards;
 }
 
-/* UIKit's action sheet: frosted cards whose choices are tinted, a destructive one red. */
+/* UIKit's action sheet drawn in the app's own colors: white cards as its menus, choices in ink,
+   a destructive one red. */
 .row,
 .cancel {
   min-height: 56px;
   padding: 0 var(--space-4);
   border: 0;
   background: transparent;
-  color: var(--accent-text);
+  color: var(--ink);
   font-size: 17px;
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out);
