@@ -3,6 +3,7 @@ import { askPerson } from './askPerson';
 import { attachFile } from './attachFile';
 import { claimNextTicket } from './claimNextTicket';
 import { claimTicket } from './claimTicket';
+import { createLabel } from './createLabel';
 import { createTicket } from './createTicket';
 import { getTicket } from './getTicket';
 import { listProjects } from './listProjects';
@@ -21,6 +22,7 @@ export const TOOLS: readonly Tool[] = [
   getTicket,
   createTicket,
   updateTicket,
+  createLabel,
   moveTicket,
   addComment,
   attachFile,

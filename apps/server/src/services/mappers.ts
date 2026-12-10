@@ -52,6 +52,7 @@ export const toLabel = (row: LabelRow): Label => ({
   instructions: row.instructions,
   position: row.position,
   createdAt: row.createdAt,
+  createdByAgent: row.createdByAgent,
 });
 
 export const toWorkflowStep = (row: WorkflowStepRow): WorkflowStep => ({

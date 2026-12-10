@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { formatTicketLine, statusNameOf } from '../format/tickets';
 import {
+  createMissingLabels,
   description,
   newTicketLabelNames,
   priority,
@@ -8,7 +9,7 @@ import {
   statusName,
   title,
 } from './fields';
-import { labelsByName } from './labelsByName';
+import { chooseLabels, labelFields } from './labelsByName';
 import { statusByName } from './statusByName';
 import { defineTool } from './tool';
 
@@ -18,7 +19,8 @@ export const createTicket = defineTool({
     'Create a ticket in a project and return its key and summary line. Without a status it goes to the ' +
     "project's To do status; priority defaults to medium. Use it to record follow-up work or bugs you find " +
     'instead of doing unrequested work. Write a clear title and put details and acceptance criteria in the description. ' +
-    "Labels are names of the project's labels (a Bug label for a bug, for example).",
+    "Labels are names of the project's labels (a Bug label for a bug, for example); with " +
+    'create_missing_labels the ones it lacks are made first.',
   input: z.object({
     project: projectKey,
     title: title.describe('Short, specific title.'),
@@ -28,20 +30,23 @@ export const createTicket = defineTool({
     priority: priority.optional(),
     status: statusName.optional(),
     labels: newTicketLabelNames.optional(),
+    create_missing_labels: createMissingLabels,
   }),
   readOnly: false,
   async handler(client, input) {
     const { statuses, labels } = await client.getProject(input.project);
     const status = input.status === undefined ? undefined : statusByName(statuses, input.status);
-    const picked = input.labels === undefined ? [] : labelsByName(labels, input.labels);
+    const choice = chooseLabels(labels, input.labels ?? [], input.create_missing_labels ?? false);
     const ticket = await client.createTicket(input.project, {
       title: input.title,
       description: input.description,
       priority: input.priority,
       statusId: status?.id,
-      ...(picked.length > 0 ? { labelIds: picked.map((label) => label.id) } : {}),
+      ...(input.labels?.length ? labelFields(choice) : {}),
     });
-    const line = formatTicketLine(ticket, statusNameOf(statuses, ticket.statusId), labels);
+    const shown =
+      choice.newLabels.length > 0 ? (await client.getProject(input.project)).labels : labels;
+    const line = formatTicketLine(ticket, statusNameOf(statuses, ticket.statusId), shown);
 
     return { text: `Created ${line}`, data: ticket };
   },

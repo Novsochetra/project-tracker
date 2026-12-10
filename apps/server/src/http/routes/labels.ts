@@ -2,6 +2,7 @@ import { createLabelInput, reorderLabelsInput, updateLabelInput } from '@tracker
 import { Hono } from 'hono';
 import type { ServiceContext } from '../../services/context';
 import { createLabel, deleteLabel, reorderLabels, updateLabel } from '../../services/labels';
+import { agentNamesLabels } from '../agentLabels';
 import type { AppEnv } from '../env';
 import { personEditsLabels } from '../personOnly';
 import { userContext } from '../userContext';
@@ -9,15 +10,20 @@ import { jsonBody } from '../validation';
 
 export const labelRoutes = (ctx: ServiceContext) =>
   new Hono<AppEnv>()
-    .post('/projects/:key/labels', personEditsLabels, jsonBody(createLabelInput), async (context) =>
-      context.json(
-        await createLabel(
+    .post(
+      '/projects/:key/labels',
+      agentNamesLabels,
+      jsonBody(createLabelInput),
+      async (context) => {
+        const { label, made } = await createLabel(
           userContext(ctx, context),
+          context.get('actor'),
           context.req.param('key'),
           context.req.valid('json'),
-        ),
-        201,
-      ),
+        );
+
+        return context.json(label, made ? 201 : 200);
+      },
     )
     .put(
       '/projects/:key/labels/order',

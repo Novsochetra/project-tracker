@@ -11,6 +11,7 @@ const label = (id: string, position: number): Label => ({
   instructions: '',
   position,
   createdAt: 1,
+  createdByAgent: '',
 });
 
 describe('reorderLabelList', () => {

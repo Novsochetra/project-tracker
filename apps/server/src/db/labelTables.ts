@@ -7,6 +7,8 @@ export interface LabelRow {
   instructions: string;
   position: number;
   createdAt: number;
+  // The agent's actor name; '' when a person made it (0042).
+  createdByAgent: string;
 }
 
 export interface TicketLabelRow {

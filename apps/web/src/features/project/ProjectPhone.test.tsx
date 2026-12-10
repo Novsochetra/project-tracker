@@ -21,6 +21,7 @@ const label = (id: string, name: string, color: string, position: number): Label
   instructions: '',
   position,
   createdAt: 1,
+  createdByAgent: '',
 });
 const BUG = label('l-bug', 'Bug', '#B42318', 0);
 const RELEASE = label('l-rel', 'v1.4', '#3E63DD', 1);

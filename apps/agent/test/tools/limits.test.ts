@@ -1,7 +1,9 @@
 import {
   COMMENT_TEXT_MAX,
   createCommentInput,
+  createLabelInput,
   createTicketInput,
+  LABEL_NAME_MAX,
   listTicketsQuery,
   REPORT_TEXT_MAX,
   reviewInput,
@@ -16,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { addComment } from '../../src/tools/addComment';
 import { attachFile } from '../../src/tools/attachFile';
+import { createLabel } from '../../src/tools/createLabel';
 import { createTicket } from '../../src/tools/createTicket';
 import { listTickets } from '../../src/tools/listTickets';
 import { reviewTicket } from '../../src/tools/reviewTicket';
@@ -44,6 +47,7 @@ const FIELDS: Array<[Tool, string, z.ZodObject, number]> = [
   [submitForReview, 'output', submitWorkInput, REPORT_TEXT_MAX],
   [submitForReview, 'next', submitWorkInput, REPORT_TEXT_MAX],
   [reviewTicket, 'summary', reviewInput, REPORT_TEXT_MAX],
+  [createLabel, 'name', createLabelInput, LABEL_NAME_MAX],
 ];
 
 describe('MCP tool text limits', () => {

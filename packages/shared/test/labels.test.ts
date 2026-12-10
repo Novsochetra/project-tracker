@@ -12,6 +12,7 @@ const label = (id: string, name: string, position: number, createdAt = 1): Label
   instructions: '',
   position,
   createdAt,
+  createdByAgent: '',
 });
 
 const bug = label('l-bug', 'Bug', 1);

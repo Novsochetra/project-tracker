@@ -10,6 +10,7 @@ export type TrackerApi = Pick<
   | 'getTicket'
   | 'createTicket'
   | 'updateTicket'
+  | 'createLabel'
   | 'addComment'
   | 'uploadAttachment'
   | 'claimNext'

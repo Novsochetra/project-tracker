@@ -24,7 +24,27 @@ describe.each(DIALECTS)('moving a tracker with labels into %s', (dialect) => {
         name: 'Bug',
         template: '## Steps',
         instructions: 'Reproduce it first.',
+        createdByAgent: '',
       }),
+    ]);
+  });
+
+  // 0042: which agent made a label, which the agents' cap counts, moves with it.
+  it('keeps which agent made a label', async () => {
+    const source = await writeMoveSource('0042_label_maker');
+    const target = await openMoveTarget(dialect, null);
+    const { ok, lines } = await moveData(source, target);
+
+    expect(ok).toBe(true);
+    expect(lines).toEqual(expect.arrayContaining(['  labels         2']));
+    const rows = await target.db
+      .selectFrom('labels')
+      .select(['id', 'createdByAgent'])
+      .orderBy('position')
+      .execute();
+    expect(rows).toEqual([
+      { id: 'l-v14', createdByAgent: 'Claude' },
+      { id: 'l-bug', createdByAgent: '' },
     ]);
   });
 });
