@@ -2,7 +2,7 @@ import type { ProjectDetail, TicketMoves, TicketPlaceInput, Workflow } from '@tr
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eventTexts, statusOf } from '../helpers/fixtures';
 import { DIALECTS, useTestServer } from '../helpers/server';
-import { draftOf, drawWorkflow, stepIdOfTicket, stepNamed } from '../helpers/workflow';
+import { draftOf, drawWorkflow, stepNamed } from '../helpers/workflow';
 
 // Workflow canvas review: a move to Done remembered only the ticket's status and rank, so Undo put
 // a ticket that was at Implement, the second step of In progress, back at Write tests, the first.
@@ -15,6 +15,12 @@ describe.each(DIALECTS)('regression: an undo of a move to Done keeps the step (%
 
   const undoOf = (moves: TicketMoves): TicketPlaceInput[] =>
     moves.moved.map(({ key, from }) => ({ key, ...from }));
+
+  async function placeOfTicket() {
+    const { ticket } = await api.client().getTicket('MOB-1');
+
+    return { statusId: ticket.statusId, stepId: ticket.stepId };
+  }
 
   beforeEach(async () => {
     project = await api.client().createProject({ name: 'Mobile', key: 'MOB' });
@@ -35,25 +41,23 @@ describe.each(DIALECTS)('regression: an undo of a move to Done keeps the step (%
   });
 
   it('puts a ticket moved to Done from the second step of In progress back at that step', async () => {
-    const { id } = await api.client().getTicket('MOB-1');
     const implement = stepNamed(workflow, 'Implement').id;
 
     const moves = await api.client().moveToDone(['MOB-1']);
 
     expect(moves.moved[0]?.from).toMatchObject({ statusId: inProgress(), stepId: implement });
-    expect(await stepIdOfTicket(api.db, id)).toBeNull();
+    expect((await placeOfTicket()).stepId).toBeNull();
 
     const back = await api.client().undoMoveToDone(undoOf(moves));
 
     expect(back.moved.map(({ key }) => key)).toEqual(['MOB-1']);
-    const ticket = await api.client().getTicket('MOB-1');
-    expect(ticket.status.id).toBe(inProgress());
-    expect(await stepIdOfTicket(api.db, id)).toBe(implement);
-    expect(eventTexts(ticket).at(-1)).toBe('changed status to In progress › Implement');
+    expect(await placeOfTicket()).toEqual({ statusId: inProgress(), stepId: implement });
+    expect(eventTexts(await api.client().getTicket('MOB-1')).at(-1)).toBe(
+      'changed status to In progress › Implement',
+    );
   });
 
   it('puts it at the first step when its step was deleted since the move', async () => {
-    const { id } = await api.client().getTicket('MOB-1');
     const moves = await api.client().moveToDone(['MOB-1']);
     const saved = await api.client().getWorkflow('MOB');
     const draft = draftOf(saved);
@@ -66,29 +70,24 @@ describe.each(DIALECTS)('regression: an undo of a move to Done keeps the step (%
 
     await api.client().undoMoveToDone(undoOf(moves));
 
-    expect((await api.client().getTicket('MOB-1')).status.id).toBe(inProgress());
-    expect(await stepIdOfTicket(api.db, id)).toBeNull();
+    expect(await placeOfTicket()).toEqual({ statusId: inProgress(), stepId: null });
   });
 
   it('puts it at the first step when the step named belongs to another status', async () => {
-    const { id } = await api.client().getTicket('MOB-1');
-
     const moves = await api.client().moveToDone(['MOB-1']);
     const stepId = stepNamed(workflow, 'Need review').id;
 
     await api.client().undoMoveToDone(undoOf(moves).map((place) => ({ ...place, stepId })));
 
-    expect((await api.client().getTicket('MOB-1')).status.id).toBe(inProgress());
-    expect(await stepIdOfTicket(api.db, id)).toBeNull();
+    expect(await placeOfTicket()).toEqual({ statusId: inProgress(), stepId: null });
   });
 
   it('puts it at the first step for an app that sends no step', async () => {
-    const { id } = await api.client().getTicket('MOB-1');
     const moves = await api.client().moveToDone(['MOB-1']);
     const withoutStep = undoOf(moves).map(({ key, statusId, rank }) => ({ key, statusId, rank }));
 
     await api.client().undoMoveToDone(withoutStep);
 
-    expect(await stepIdOfTicket(api.db, id)).toBeNull();
+    expect(await placeOfTicket()).toEqual({ statusId: inProgress(), stepId: null });
   });
 });
