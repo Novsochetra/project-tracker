@@ -1,4 +1,3 @@
-import type { ProjectTemplateName } from '@tracker/shared';
 import { useState } from 'react';
 import {
   EMPTY_PROJECT_FORM,
@@ -6,16 +5,14 @@ import {
   type ProjectFormValues,
   type ProjectSwitch,
 } from './projectForm';
-import { withTemplate } from './projectTemplate';
 
-export type ProjectTextField = Exclude<keyof ProjectFormValues, 'template' | ProjectSwitch>;
+export type ProjectTextField = Exclude<keyof ProjectFormValues, ProjectSwitch>;
 
 export interface ProjectForm {
   values: ProjectFormValues;
   changed: boolean;
   error: string | null;
   setField: (field: ProjectTextField, value: string) => void;
-  pickTemplate: (template: ProjectTemplateName) => void;
   setSwitch: (field: ProjectSwitch, on: boolean) => void;
   setError: (error: string | null) => void;
 }
@@ -36,11 +33,6 @@ export function useProjectForm(initial: ProjectFormValues | undefined): ProjectF
     setError(null);
   };
 
-  const pickTemplate = (template: ProjectTemplateName) => {
-    setValues((current) => withTemplate(current, template));
-    setError(null);
-  };
-
   const setSwitch = (field: ProjectSwitch, on: boolean) => {
     setValues((current) => ({ ...current, [field]: on }));
     setError(null);
@@ -48,5 +40,5 @@ export function useProjectForm(initial: ProjectFormValues | undefined): ProjectF
 
   const changed = projectFormChanged(values, start ?? EMPTY_PROJECT_FORM);
 
-  return { values, changed, error, setField, pickTemplate, setSwitch, setError };
+  return { values, changed, error, setField, setSwitch, setError };
 }

@@ -11,7 +11,6 @@ export * from './domain/passwordReset';
 export * from './domain/priority';
 export * from './domain/push';
 export * from './domain/project';
-export * from './domain/projectTemplates';
 export * from './domain/status';
 export * from './domain/ticket';
 export * from './domain/ticketQuestion';

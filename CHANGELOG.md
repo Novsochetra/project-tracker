@@ -2,6 +2,10 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.6.0 (2026-12-09)
+
+- Remove project templates: a new project starts with the five default statuses, and the New project sheet has no Template row
+
 ## v2.5.2 (2026-12-02)
 
 - On a phone the frost under the nav bar is lighter, so more of what scrolls under it shows through (PT-305)

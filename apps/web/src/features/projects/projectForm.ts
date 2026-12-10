@@ -1,10 +1,8 @@
 import {
-  DEFAULT_PROJECT_TEMPLATE,
   derivePrefix,
   resolvePrefix,
   type CreateProjectInput,
   type Project,
-  type ProjectTemplateName,
   type UpdateProjectInput,
 } from '@tracker/shared';
 
@@ -16,7 +14,6 @@ export interface ProjectFormValues {
   repo: string;
   prefix: string;
   instructions: string;
-  template: ProjectTemplateName;
   hideName: boolean;
 }
 
@@ -26,7 +23,6 @@ export const EMPTY_PROJECT_FORM: ProjectFormValues = {
   repo: '',
   prefix: '',
   instructions: '',
-  template: DEFAULT_PROJECT_TEMPLATE,
   hideName: false,
 };
 
@@ -50,7 +46,7 @@ export const hasName = (values: ProjectFormValues): boolean => values.name.trim(
 export const PROJECT_SWITCHES = ['hideName'] as const;
 export type ProjectSwitch = (typeof PROJECT_SWITCHES)[number];
 
-const TEXT_FIELDS = ['name', 'description', 'repo', 'prefix', 'instructions', 'template'] as const;
+const TEXT_FIELDS = ['name', 'description', 'repo', 'prefix', 'instructions'] as const;
 
 // Trimmed like Create and Save send them, so a stray space doesn't make the sheet ask.
 export const projectFormChanged = (
@@ -80,7 +76,6 @@ export const createProjectInput = (values: ProjectFormValues): CreateProjectInpu
   description: values.description.trim(),
   repo: values.repo.trim(),
   instructions: values.instructions.trim(),
-  template: values.template,
 });
 
 export const updateProjectInput = (values: ProjectFormValues): UpdateProjectInput => ({
