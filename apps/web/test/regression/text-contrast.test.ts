@@ -9,8 +9,8 @@ const AA_TEXT = 4.5;
 // text on the flash color itself is the stricter case.
 const TEXT_ON: Record<string, Record<string, string>> = {
   '--ink': {
-    '--surface': 'titles, row and field text',
-    '--fill': 'group header names, the sidebar, hovered rows',
+    '--surface': 'titles, row and field text, action sheet choices',
+    '--fill': 'group header names, the sidebar, hovered rows, a hovered menu item’s check',
     '--fill-2': 'hovered segments and menu items',
     '--panel': 'the ticket side panel',
     '--report-bg': 'report card titles',
@@ -50,9 +50,8 @@ const TEXT_ON: Record<string, Record<string, string>> = {
     '--fill': 'the weekday of a hovered quick pick in the desktop calendar',
   },
   '--accent-text': {
-    '--surface': 'today in the desktop calendar, action sheet choices, menu checks',
+    '--surface': 'today in the desktop calendar, approved verdicts',
     '--fill-2': 'a hovered today in the desktop calendar',
-    '--fill': 'a hovered menu item’s check',
   },
   '--danger': {
     '--surface': 'errors, overdue dates, delete actions',
@@ -96,13 +95,14 @@ const TEXT_ON: Record<string, Record<string, string>> = {
 const RAISED_TEXT_ON: Record<string, Record<string, string>> = {
   '--ink': {
     '--page': 'the ticket title and description, large titles',
+    '--grouped-bg': 'Close and Cancel on a grouped phone sheet',
     '--grouped-surface': 'cards in a phone sheet and on the board',
     '--grouped-fill': 'a pressed row in a phone sheet',
     '--grouped-fill-2': 'the selected sidebar item',
     '--grouped-thumb': 'the selected segment in a sheet',
     '--grouped-panel': 'a status being edited in a phone sheet',
-    '--menu-bg': 'menu and popover rows',
-    '--menu-highlight': 'the highlighted menu row',
+    '--menu-bg': 'menu and popover rows, menu checks',
+    '--menu-highlight': 'the highlighted menu row and its check',
     '--menu-pressed': 'a pressed menu row',
   },
   '--ink-2': {
@@ -133,10 +133,9 @@ const RAISED_TEXT_ON: Record<string, Record<string, string>> = {
     '--grouped-control-fill': 'a search field in a sheet',
   },
   '--accent-text': {
-    '--menu-bg': 'menu checks',
-    '--menu-highlight': 'the check on a highlighted menu row',
-    '--grouped-bg': 'Close and Cancel on a grouped phone sheet',
-    '--grouped-surface': 'tinted choices in a phone sheet’s cards',
+    '--menu-bg': 'today in the calendar',
+    '--menu-highlight': 'a highlighted today in the calendar',
+    '--grouped-surface': 'an upload’s progress on a file in a phone sheet',
   },
   '--danger': {
     '--page': 'the overdue date on the ticket',
