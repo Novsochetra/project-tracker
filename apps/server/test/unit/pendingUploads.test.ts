@@ -31,6 +31,8 @@ const rowsWith = (attachments: AttachmentRow[]): TableRows => ({
   attachments,
   labels: [],
   ticketLabels: [],
+  workflowSteps: [],
+  workflowArrows: [],
 });
 
 describe('withoutPendingUploads', () => {

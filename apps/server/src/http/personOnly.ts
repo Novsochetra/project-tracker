@@ -23,6 +23,11 @@ export const personPushes = refuseAgents('Only a person turns on notifications.'
 // what later agents are told.
 export const personEditsProjects = refuseAgents('Only a person changes or deletes a project.');
 
+// A step's instructions go into every ticket an agent reads, and the arrows decide where agents may
+// take a ticket, so an agent, or a prompt hidden in a ticket, could rewrite what later agents are
+// told or draw itself a way around review.
+export const personEditsWorkflow = refuseAgents("Only a person changes a project's workflow.");
+
 // The order is how the person's own sidebar and Projects screen read; agents list projects as they are.
 export const personOrdersProjects = refuseAgents('Only a person reorders projects.');
 
@@ -35,7 +40,7 @@ export const personMovesToDone = refuseAgents('Only a person can move tickets to
 export const personUndoesDone = refuseAgents('Only a person undoes a move to Done.');
 
 // A label's instructions go into the tickets agents read, so an agent could rewrite what later
-// agents are told. Agents still put labels on tickets.
+// agents are told. Agents still put labels on tickets and make them by name (agentLabels.ts).
 export const personEditsLabels = refuseAgents('Only a person changes labels.');
 
 // A delete can't be undone and takes the ticket's whole history with it, so an agent, or a prompt

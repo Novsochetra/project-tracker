@@ -6,19 +6,14 @@ import {
   type Status,
   type Ticket,
 } from '@tracker/shared';
-import { SEP } from './text';
+import { SEP, titleText } from './text';
 
 export function formatTicketLine(
   ticket: Ticket,
   statusName: string,
   labels: readonly Label[] = [],
 ): string {
-  const parts = [
-    ticket.key,
-    statusName,
-    PRIORITY_LABELS[ticket.priority],
-    ticket.title || 'Untitled',
-  ];
+  const parts = [ticket.key, statusName, PRIORITY_LABELS[ticket.priority], titleText(ticket.title)];
   const names = labelNames(labelsOf(labels, ticket.labelIds));
   if (names) parts.push(`labels: ${names}`);
   if (ticket.assignee) parts.push(`@${ticket.assignee}`);

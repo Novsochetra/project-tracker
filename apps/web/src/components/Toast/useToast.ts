@@ -2,7 +2,7 @@ import { useContext, useEffect, useSyncExternalStore } from 'react';
 import { ToastContext } from './context';
 import type { ToastStore } from './toastStore';
 
-export type ToastApi = Pick<ToastStore, 'show'>;
+export type ToastApi = Pick<ToastStore, 'show' | 'dismiss'>;
 
 export function useToast(): ToastApi {
   const store = useContext(ToastContext);

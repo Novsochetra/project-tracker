@@ -9,9 +9,12 @@ import {
   type Status,
   type Ticket,
   type TicketListItem,
+  type WorkflowArrow,
+  type WorkflowStep,
 } from '@tracker/shared';
 import type { LabelRow } from '../db/labelTables';
 import type { ActivityRow, AttachmentRow, ProjectRow, StatusRow, TicketRow } from '../db/schema';
+import type { WorkflowArrowRow, WorkflowStepRow } from '../db/workflowTables';
 import type { TicketItemRow } from '../repositories/tickets';
 
 export const attachmentUrl = (id: string): string => `/api/attachments/${id}/file`;
@@ -49,6 +52,29 @@ export const toLabel = (row: LabelRow): Label => ({
   instructions: row.instructions,
   position: row.position,
   createdAt: row.createdAt,
+  createdByAgent: row.createdByAgent,
+});
+
+export const toWorkflowStep = (row: WorkflowStepRow): WorkflowStep => ({
+  id: row.id,
+  projectId: row.projectId,
+  statusId: row.statusId,
+  name: row.name,
+  instructions: row.instructions,
+  x: row.x,
+  y: row.y,
+  position: row.position,
+  createdAt: row.createdAt,
+});
+
+export const toWorkflowArrow = (row: WorkflowArrowRow): WorkflowArrow => ({
+  id: row.id,
+  projectId: row.projectId,
+  fromStepId: row.fromStepId,
+  toStepId: row.toStepId,
+  action: row.action,
+  condition: row.condition,
+  position: row.position,
 });
 
 export const toTicket = (row: TicketRow, projectKey: string, labelIds: string[]): Ticket => ({
@@ -66,6 +92,7 @@ export const toTicket = (row: TicketRow, projectKey: string, labelIds: string[])
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
   labelIds,
+  stepId: row.stepId,
 });
 
 const toReview = (verdict: ReviewVerdict | null, rating: number | null): Review | null =>

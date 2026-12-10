@@ -46,10 +46,19 @@ describe('Project options in the desktop header', () => {
       'Edit project',
       'Manage statuses',
       'Manage labels',
+      'Workflow',
       'Connect an agent',
       'Delete project',
     ]);
     expect(within(menu).getByRole('button', { name: 'Delete project' })).toHaveClass('danger');
+  });
+
+  it('opens the workflow editor beside the statuses', async () => {
+    const user = userEvent.setup();
+    const { sheets } = renderOptions('header');
+    await user.click(screen.getByRole('button', { name: 'Project options' }));
+    await user.click(screen.getByRole('button', { name: 'Workflow' }));
+    expect(sheets.open).toHaveBeenCalledWith({ type: 'workflow', projectKey: 'MOB' });
   });
 
   it('confirms before deleting, then goes back to Projects with a toast', async () => {
@@ -119,6 +128,7 @@ describe('Project options in the phone nav bar', () => {
       'Edit project',
       'Manage statuses',
       'Manage labels',
+      'Workflow',
       'Connect an agent',
       'Delete project',
       'Cancel',
@@ -164,6 +174,17 @@ describe('Project options in the phone nav bar', () => {
       expect(sheets.open).toHaveBeenCalledWith({ type: 'editProject', projectKey: 'MOB' }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('opens the workflow editor from the action sheet', async () => {
+    const user = userEvent.setup();
+    const { sheets } = renderOptions('navbar');
+    await user.click(screen.getByRole('button', { name: 'Project options' }));
+    await readActionSheet();
+    await user.click(screen.getByRole('button', { name: 'Workflow' }));
+    await waitFor(() =>
+      expect(sheets.open).toHaveBeenCalledWith({ type: 'workflow', projectKey: 'MOB' }),
+    );
   });
 
   it('turns into a confirmation and deletes the project', async () => {

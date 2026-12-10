@@ -31,6 +31,7 @@ import { changedFields, isEmpty } from '../util';
 import { inTransaction, notify, type UserContext } from './context';
 import { requireProject } from './lookups';
 import { nextProjectPosition } from './projectPosition';
+import { addDefaultWorkflow } from './statusSteps';
 import { toLabel, toProject, toStatus } from './mappers';
 
 type CreateProjectValues = z.output<typeof createProjectInput>;
@@ -99,10 +100,12 @@ export async function createProject(
       ownerId: ctx.scope,
       hideName: 0,
       position: nextProjectPosition(existing),
+      workflowVersion: 0,
     };
     const statuses = statusRows(DEFAULT_STATUSES, project.id, at);
     await insertProject(trx, project);
     await insertStatuses(trx, statuses);
+    await addDefaultWorkflow(trx, statuses, at);
 
     return { project: toProject(project), statuses: statuses.map(toStatus), labels: [] };
   });

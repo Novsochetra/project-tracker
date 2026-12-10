@@ -21,6 +21,7 @@ const bug: Label = {
   instructions: 'Write a failing test first.',
   position: 0,
   createdAt: 1,
+  createdByAgent: '',
 };
 
 const release: Label = { ...bug, id: 'l-rel', name: 'v1.4', template: '', instructions: '' };

@@ -8,7 +8,7 @@ describe('prompts without a project argument', () => {
     const work = workPrompt.text(undefined);
     const review = reviewPrompt.text(undefined);
     expect(work).toContain('1. Call claim_next_ticket with that project key.');
-    expect(review).toContain('1. Call list_tickets with that project key and category "in_review"');
+    expect(review).toContain('1. Call list_tickets with that project key and reviewable true');
     expect(work + review).not.toContain('with project the project key');
   });
 });

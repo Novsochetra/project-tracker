@@ -44,9 +44,13 @@ export const USAGE = [
   '  tracker login --url https://tracker.example.com',
   '  tracker tickets MOB --status "In progress"',
   '  tracker create MOB --title "Crash on launch" --label Bug',
+  '  tracker label create MOB v1.4',
+  '  tracker workflow MOB',
   '  tracker claim MOB',
   '  tracker move MOB-3 In progress',
+  '  tracker move MOB-3 --step "Write tests"',
   '  tracker attach MOB-3 notes.md data.csv --comment "The draft and its numbers"',
   '  tracker submit MOB-3 --summary "Fixed the crash; tests pass" --files src/profile.ts --next none',
+  '  tracker tickets MOB --reviewable',
   '  tracker review MOB-3 --verdict approved --rating 5 --summary "Works and is tested"',
 ].join('\n');

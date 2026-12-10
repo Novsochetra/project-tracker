@@ -28,7 +28,7 @@ export function useProject(projectKey: string): TrackerQuery<ProjectDetail> {
   });
 }
 
-const boardQuery = (client: TrackerClient, projectKey: string) =>
+export const boardQuery = (client: TrackerClient, projectKey: string) =>
   queryOptions({
     queryKey: queryKeys.board(projectKey),
     queryFn: () => client.getBoard(projectKey),

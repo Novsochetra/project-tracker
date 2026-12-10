@@ -2,6 +2,7 @@ import type { TicketDetail } from '@tracker/shared';
 import { useId } from 'react';
 import { DateRow, GroupedCard, SelectRow } from '../../../components';
 import { LabelsRow } from '../../labels/LabelsRow';
+import { TicketStep } from '../details/TicketStep';
 import { useDetailFields } from '../details/useDetailFields';
 import { FieldNote } from '../fields/FieldNote';
 import { AssigneeRow } from './AssigneeRow';
@@ -25,6 +26,7 @@ export function DetailsCard({ detail }: { detail: TicketDetail }) {
           value={ticket.statusId}
           onChange={fields.setStatus}
         />
+        <TicketStep detail={detail} variant="row" />
         <SelectRow
           label="Priority"
           options={PRIORITY_OPTIONS}

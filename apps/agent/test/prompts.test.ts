@@ -10,13 +10,13 @@ describe('work prompt', () => {
     expect(text).toContain('1. Call claim_next_ticket with project "MOB".');
     expect(text).toContain('every comment and the last review');
     expect(text).toContain('Use add_comment to record important decisions');
-    expect(text).toContain('Verify before you submit.');
-    expect(text).toContain('Call submit_for_review with a clear summary');
+    expect(text).toContain('Verify before you move on.');
+    expect(text).toContain('call submit_for_review with a clear summary');
   });
 
   it('sets the rules for Done, blockers and how many tickets to take', () => {
     expect(text).toContain('Never move a ticket to Done.');
-    expect(text).toContain('leave the ticket In progress');
+    expect(text).toContain('leave the ticket at its step');
     expect(text).toContain('only if I asked for more than one');
   });
 
@@ -33,6 +33,17 @@ describe('work prompt', () => {
     );
   });
 
+  it("follows the ticket's workflow step and takes a move it lists, naming no status", () => {
+    expect(text).toContain('Read the Step block after the instructions');
+    expect(text).toContain("Follow the step's instructions");
+    expect(text).toContain('7. Take one of the moves the Step block lists, with the tool it names');
+    expect(text).toContain("pass to with the step's name when it lists several moves of that kind");
+    expect(text).toContain(
+      "- Use move_ticket only when I ask you to or the step's instructions say so.",
+    );
+    expect(text).not.toMatch(/To do|In progress|Need review|Reviewed/);
+  });
+
   it('finds the project first when none is given', () => {
     const withoutProject = workPrompt.text(undefined);
     expect(withoutProject).toContain('First call list_projects to find the project key.');
@@ -44,7 +55,7 @@ describe('review prompt', () => {
   const text = reviewPrompt.text('MOB');
 
   it('runs the reviewer loop for the project', () => {
-    expect(text).toContain('Call list_tickets with project "MOB" and category "in_review"');
+    expect(text).toContain('Call list_tickets with project "MOB" and reviewable true');
     expect(text).toContain('Call get_ticket');
     expect(text).toContain('not just against the report');
   });
@@ -69,6 +80,17 @@ describe('review prompt', () => {
     );
     expect(text).toContain('"changes_requested", with specific, actionable feedback');
     expect(text).toContain('Never move a ticket to Done.');
+  });
+
+  it("reviews along the step's moves, naming no status", () => {
+    expect(text).toContain("follow the step's instructions for the review");
+    expect(text).toContain(
+      "pass to with the step's name when the Step block lists several moves for that verdict",
+    );
+    expect(text).toContain(
+      "- Use move_ticket only when I ask you to or the step's instructions say so.",
+    );
+    expect(text).not.toMatch(/To do|In progress|Need review|Reviewed|in_review/);
   });
 
   it('finds the project first when none is given', () => {

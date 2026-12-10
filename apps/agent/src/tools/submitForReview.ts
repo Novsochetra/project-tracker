@@ -1,15 +1,16 @@
 import { REPORT_TEXT_MAX } from '@tracker/shared';
 import { z } from 'zod';
-import { ticketKey } from './fields';
+import { ticketKey, toStep } from './fields';
 import { defineTool } from './tool';
 
 export const submitForReview = defineTool({
   name: 'submit_for_review',
   description:
     'Submit your finished work on a ticket for review. Stores a report on the ticket (summary, files, output, ' +
-    'next steps) and moves it to Need review, where a reviewer picks it up. Call it only after you verified the ' +
-    "work: the tests and the build when it is code, otherwise against the ticket and the project's instructions. " +
-    'If you are blocked, use add_comment instead and leave the ticket In progress.',
+    'next steps) and takes it along the submit move its Step block lists (with the default workflow, to Need ' +
+    'review, where a reviewer picks it up). Call it only after you verified the work: the tests and the build ' +
+    "when it is code, otherwise against the ticket and the project's instructions. If you are blocked, use " +
+    'add_comment instead and leave the ticket where it is.',
   input: z.object({
     ticket: ticketKey,
     summary: z
@@ -35,10 +36,11 @@ export const submitForReview = defineTool({
       .max(REPORT_TEXT_MAX)
       .optional()
       .describe('Anything the person still needs to do or decide, or "none".'),
+    to: toStep,
   }),
   readOnly: false,
-  async handler(client, { ticket, summary, files, output, next }) {
-    const detail = await client.submitForReview(ticket, { summary, files, output, next });
+  async handler(client, { ticket, ...report }) {
+    const detail = await client.submitForReview(ticket, report);
 
     return {
       text: `Submitted ${detail.ticket.key} for review. It is now in ${detail.status.name}.`,

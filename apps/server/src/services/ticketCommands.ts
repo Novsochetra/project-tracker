@@ -13,7 +13,7 @@ import { isUniqueViolation } from '../db/errors';
 import type { Db, ProjectRow, TicketRow } from '../db/schema';
 import { insertActivity } from '../repositories/activities';
 import { storageKeysOfTicket } from '../repositories/attachments';
-import { takeTicketNumber, updateProjectRow } from '../repositories/projects';
+import { lockProjectRow, takeTicketNumber, updateProjectRow } from '../repositories/projects';
 import { listStatusRows } from '../repositories/statuses';
 import { setTicketLabels } from '../repositories/ticketLabels';
 import {
@@ -27,22 +27,21 @@ import { removeFiles } from '../storage/fileStorage';
 import { isEmpty } from '../util';
 import { attachLaterUploads, attachUploads, uploaderOf } from './attachmentLinks';
 import { inTransaction, notify, type UserContext } from './context';
-import { assertMayLeave } from './doneTickets';
 import { expectedMatch, type ExpectedValues } from './expectedFields';
-import {
-  requireProject,
-  requireStatusIn,
-  requireTicket,
-  requireTicketScope,
-  type TicketScope,
-} from './lookups';
+import { requireProject, requireStatusIn, requireTicket, requireTicketScope } from './lookups';
 import { toTicket } from './mappers';
 import { replacedText } from './replacedText';
-import { statusChangedText } from './statusEvents';
+import {
+  assertMayPlace,
+  placeChange,
+  placeEntries,
+  requirePlace,
+  stepOfPlace,
+} from './stepPlacement';
 import { ticketOut } from './ticketOut';
-import { fieldChanges, mergeChanges, type PlannedChange } from './ticketChanges';
-import { chosenLabels, labelChange } from './ticketLabelChanges';
-import { activityRow, assertMayEnter, enterStatus, eventEntry, writeTicket } from './ticketWrites';
+import { fieldChanges, mergeChanges } from './ticketChanges';
+import { labelChange, newTicketLabels } from './ticketLabelChanges';
+import { activityRow, enterStatus, writeTicket } from './ticketWrites';
 
 type CreateTicketValues = z.output<typeof createTicketInput>;
 type UpdateTicketValues = z.output<typeof updateTicketInput>;
@@ -70,10 +69,11 @@ async function insertNewTicket(trx: Db, ctx: UserContext, request: NewTicket): P
   const statuses = await listStatusRows(trx, project.id);
   const status = input.statusId ? requireStatusIn(statuses, input.statusId) : statuses[0];
   if (!status) throw new Error(`Project ${project.key} has no statuses.`);
-  const labelIds = (await chosenLabels(trx, project.id, input.labelIds)).map((label) => label.id);
+  const pick = { projectId: project.id, actor, ...input };
+  const { labelIds, entries } = await newTicketLabels(trx, ctx, pick);
   const placement = await enterStatus(trx, actor, status);
   const num = await takeTicketNumber(trx, project.id);
-  const at = ctx.now();
+  const at = ctx.now(1 + entries.length);
   const row: TicketRow = {
     id: randomUUID(),
     projectId: project.id,
@@ -87,10 +87,15 @@ async function insertNewTicket(trx: Db, ctx: UserContext, request: NewTicket): P
     createdAt: at,
     updatedAt: at,
     clientId: input.clientId ?? null,
+    stepId: null,
   };
   await insertTicket(trx, row);
   const created = { ticketId: row.id, actor, type: 'event' as const, at };
   await insertActivity(trx, activityRow({ ...created, text: 'created the ticket' }));
+  for (const [index, entry] of entries.entries()) {
+    await insertActivity(trx, activityRow({ ...created, ...entry, at: at + index + 1 }));
+  }
+
   const target = { ticketId: row.id, activityId: null, uploader: uploaderOf(ctx) };
   await attachUploads(trx, input.attachmentIds, target);
   await setTicketLabels(trx, row.id, labelIds, at);
@@ -167,23 +172,6 @@ export async function createTicket(
   return finish(ctx, outcome);
 }
 
-async function statusChange(
-  trx: Db,
-  actor: Actor,
-  scope: TicketScope,
-  { statusId, reopen }: Pick<UpdateTicketValues, 'statusId' | 'reopen'>,
-): Promise<PlannedChange> {
-  if (statusId === undefined || statusId === scope.ticket.statusId) return mergeChanges([]);
-
-  const status = requireStatusIn(scope.statuses, statusId);
-  assertMayLeave(actor, scope, reopen);
-
-  return {
-    changes: await enterStatus(trx, actor, status),
-    entries: [eventEntry(statusChangedText(status.name))],
-  };
-}
-
 export interface TicketUpdate {
   actor: Actor;
   key: string;
@@ -196,14 +184,14 @@ export async function updateTicket(ctx: UserContext, update: TicketUpdate): Prom
   const outcome = await inTransaction(ctx, async (trx): Promise<Outcome> => {
     const scope = await requireTicketScope(trx, ctx.scope, key);
     const match = expectedMatch(scope.ticket, input, expected);
-    const labels = await labelChange(trx, scope.ticket, input.labelIds);
+    const labels = await labelChange(trx, ctx, { ticket: scope.ticket, actor, ...input });
     const fields = fieldChanges(scope.ticket, input, new Date());
     const replaced = replacedText(actor, scope.ticket, fields.changes);
     const plan = mergeChanges([
-      await statusChange(trx, actor, scope, input),
+      await placeChange(trx, actor, scope, input),
       fields,
       { changes: {}, entries: replaced.events },
-      { changes: {}, entries: labels ? [labels.entry] : [] },
+      { changes: {}, entries: labels?.entries ?? [] },
     ]);
     if (isEmpty(plan.changes) && !labels) {
       return { ticket: await ticketOut(trx, scope.ticket, scope.project.key), changed: false };
@@ -228,6 +216,9 @@ export async function updateTicket(ctx: UserContext, update: TicketUpdate): Prom
 export async function deleteTicket(ctx: UserContext, key: string): Promise<void> {
   const removed = await inTransaction(ctx, async (trx) => {
     const ref = await requireTicket(trx, ctx.scope, key);
+    // Project before ticket, the order an edit that makes labels takes them, so the two can't
+    // deadlock on Postgres.
+    await lockProjectRow(trx, ref.project.id);
     const files = await storageKeysOfTicket(trx, ref.ticket.id);
     await deleteTicketRow(trx, ref.ticket.id);
     await updateProjectRow(trx, ref.project.id, { updatedAt: ctx.now() });
@@ -246,27 +237,26 @@ export async function moveTicket(
 ): Promise<Ticket> {
   const outcome = await inTransaction(ctx, async (trx): Promise<Outcome> => {
     const scope = await requireTicketScope(trx, ctx.scope, key);
-    const status = requireStatusIn(scope.statuses, input.statusId);
+    const place = await requirePlace(trx, scope, input);
+    const { status } = place;
     const tickets = await listTicketRows(trx, scope.project.id);
     const plan = planMove(tickets, scope.ticket.id, { ...input, statusId: status.id });
-    if (!plan) {
+    if (!plan && !place.movesWithinStatus) {
       return { ticket: await ticketOut(trx, scope.ticket, scope.project.key), changed: false };
     }
 
-    if (plan.statusChanged) {
-      assertMayLeave(actor, scope, input.reopen);
-      assertMayEnter(actor, status);
-    }
-
-    for (const [id, rank] of plan.ranks) {
+    assertMayPlace(actor, scope, { place, reopen: input.reopen });
+    const ranks = plan?.ranks ?? new Map<string, number>();
+    for (const [id, rank] of ranks) {
       if (id !== scope.ticket.id) await updateTicketRow(trx, id, { rank });
     }
 
+    const rank = ranks.get(scope.ticket.id) ?? scope.ticket.rank;
     const written = await writeTicket(trx, ctx.now, {
       ticket: scope.ticket,
       actor,
-      changes: { statusId: status.id, rank: plan.ranks.get(scope.ticket.id) ?? scope.ticket.rank },
-      entries: plan.statusChanged ? [eventEntry(statusChangedText(status.name))] : [],
+      changes: { statusId: status.id, rank, ...stepOfPlace(place) },
+      entries: placeEntries(scope, place),
     });
     const ticket = await ticketOut(trx, written.ticket, scope.project.key);
 

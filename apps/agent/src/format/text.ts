@@ -25,6 +25,10 @@ export function authorName(actor: Actor): string {
   return actor.kind === 'agent' ? 'Agent' : 'User';
 }
 
+// A title is one line wherever an agent reads it, so a line break in it can't start a heading of
+// its own, such as a Step block that isn't the tracker's.
+export const titleText = (title: string): string => title.replace(/\s+/g, ' ').trim() || 'Untitled';
+
 const longestBacktickRun = (text: string): number =>
   (text.match(/`+/g) ?? []).reduce((longest, run) => Math.max(longest, run.length), 0);
 

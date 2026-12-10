@@ -24,6 +24,9 @@ export interface Ticket {
   updatedAt: number;
   // Optional: trackers from before PT-190 don't send it, and agents can be newer than their tracker.
   labelIds?: string[];
+  // The workflow step the ticket is at; null for its status's first step. Optional for the same
+  // reason as labelIds.
+  stepId?: string | null;
 }
 
 export interface TicketListItem extends Ticket {

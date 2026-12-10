@@ -26,8 +26,8 @@ const statuses = (items: ReturnType<typeof edit>[]) =>
   );
 
 describe('old descriptions in get_ticket', () => {
-  it('share 20,000 characters', () => {
-    expect(OLD_DESCRIPTIONS_BUDGET_CHARS).toBe(20_000);
+  it('share 14,000 characters', () => {
+    expect(OLD_DESCRIPTIONS_BUDGET_CHARS).toBe(14_000);
   });
 
   it('shows each one whole while they fit, oldest first in the activity', () => {
@@ -49,7 +49,7 @@ describe('old descriptions in get_ticket', () => {
 
   it('cuts the newest at a whole line, then only notes the older ones', () => {
     const text = formatActivity([edit(0, 'x'.repeat(12_345)), edit(1, lines(1_000))]);
-    const shown = lines(400);
+    const shown = lines(280);
     expect(text).toBe(
       [
         '- Claude changed the description · 2026-10-03 09:00',
@@ -57,7 +57,7 @@ describe('old descriptions in get_ticket', () => {
         '- Claude changed the description · 2026-10-03 09:01',
         'The old description:',
         `\`\`\`\n${shown.slice(0, -1)}\n\`\`\``,
-        '(Cut after 20,000 of 50,000 characters, 30,000 left out. The whole old description is in the app.)',
+        '(Cut after 14,000 of 50,000 characters, 36,000 left out. The whole old description is in the app.)',
       ].join('\n'),
     );
   });
@@ -66,7 +66,7 @@ describe('old descriptions in get_ticket', () => {
     const items = [edit(0, 'oldest'), edit(1, lines(1_000)), edit(2, 'x'.repeat(5_000))];
     expect(statuses(items)).toEqual([
       [5_000, 5_000],
-      [15_000, 50_000],
+      [9_000, 50_000],
       ['noted', 6],
     ]);
   });
@@ -74,7 +74,7 @@ describe('old descriptions in get_ticket', () => {
   it('notes the rest once the budget is used up exactly', () => {
     const items = [edit(0, 'oldest'), edit(1, 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS))];
     expect(statuses(items)).toEqual([
-      [20_000, 20_000],
+      [14_000, 14_000],
       ['noted', 6],
     ]);
   });
@@ -84,7 +84,7 @@ describe('old descriptions in get_ticket', () => {
     const newest = 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS - 999);
     const items = [edit(0, 'oldest'), edit(1, 'y'.repeat(1_000)), edit(2, newest)];
     expect(statuses(items)).toEqual([
-      [19_001, 19_001],
+      [13_001, 13_001],
       ['noted', 1_000],
       ['noted', 6],
     ]);
@@ -94,13 +94,13 @@ describe('old descriptions in get_ticket', () => {
     const newest = 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS - 1_000);
     const items = [edit(0, 'z'.repeat(500)), edit(1, 'y'.repeat(5_000)), edit(2, newest)];
     expect(statuses(items)).toEqual([
-      [19_000, 19_000],
+      [13_000, 13_000],
       [1_000, 5_000],
       ['noted', 500],
     ]);
     const small = [edit(0, 'tail'), edit(1, 'x'.repeat(OLD_DESCRIPTIONS_BUDGET_CHARS - 10))];
     expect(statuses(small)).toEqual([
-      [19_990, 19_990],
+      [13_990, 13_990],
       [4, 4],
     ]);
   });

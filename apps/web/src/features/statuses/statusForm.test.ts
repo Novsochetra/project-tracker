@@ -9,7 +9,6 @@ import {
   createInput,
   deleteMessage,
   draftOf,
-  firstUnusedColor,
   moveInOrder,
   moveTargets,
   nameIssue,
@@ -46,12 +45,6 @@ describe('names', () => {
 describe('drafts', () => {
   it('starts a new status as In progress in the first unused color', () => {
     expect(newDraft(statuses)).toEqual({ name: '', category: 'in_progress', color: '#6E56CF' });
-  });
-
-  it('cycles through the palette once every color is used', () => {
-    const all = STATUS_COLORS.map((color) => ({ color }));
-    expect(firstUnusedColor(all)).toBe(STATUS_COLORS[0]);
-    expect(firstUnusedColor([{ color: '#8e8e99' }])).toBe(STATUS_COLORS[1]);
   });
 
   it('creates with a trimmed name', () => {

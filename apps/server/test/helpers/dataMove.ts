@@ -65,6 +65,20 @@ async function insertRows(db: Db, files: Pick<MoveSource, 'photo' | 'notes' | 't
         'f-tiny.png', 1300)`.execute(raw);
 }
 
+// Two steps in To do joined by a claim arrow, with t1 at the second: not the default graph, which
+// 0041 gives only the projects there are when it runs.
+async function drawWorkflow(raw: Db) {
+  await sql`insert into workflow_steps (id, project_id, status_id, name, instructions, x, y,
+    position, created_at) values
+      ('w-triage', 'p1', 's-todo', 'Triage', 'Read it first.', 0, 0, 0, 1000),
+      ('w-fix', 'p1', 's-todo', 'Fix', '', 320, 40, 1, 1001)`.execute(raw);
+  await sql`insert into workflow_arrows (id, project_id, from_step_id, to_step_id, action,
+    condition, position) values ('wa-claim', 'p1', 'w-triage', 'w-fix', 'claim', 'it is clear',
+    0)`.execute(raw);
+  await sql`update tickets set step_id = 'w-fix' where id = 't1'`.execute(raw);
+  await sql`update projects set workflow_version = 3`.execute(raw);
+}
+
 async function laterColumns(db: Db, migration: string) {
   const raw = db.withoutPlugins();
   if (migration >= '0002') {
@@ -81,6 +95,14 @@ async function laterColumns(db: Db, migration: string) {
       1000)`.execute(raw);
     await sql`insert into ticket_labels (id, ticket_id, label_id, created_at)
       values ('tl1', 't1', 'l-bug', 1100)`.execute(raw);
+  }
+
+  if (migration >= '0041') await drawWorkflow(raw);
+
+  if (migration >= '0042') {
+    await sql`insert into labels (id, project_id, name, color, template, instructions, position,
+      created_at, created_by_agent) values ('l-v14', 'p1', 'v1.4', '#C26A06', '', '', -1, 1200,
+      'Claude')`.execute(raw);
   }
 }
 

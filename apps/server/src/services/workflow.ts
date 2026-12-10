@@ -1,7 +1,11 @@
 import {
-  pickNextTicket,
+  chooseArrow,
+  chooseClaim,
+  pickNextClaimable,
   resolveStatus,
   type Actor,
+  type ClaimRequest,
+  type claimTicketInput,
   type reviewInput,
   type StatusCategory,
   type submitWorkInput,
@@ -14,32 +18,27 @@ import { listStatusRows } from '../repositories/statuses';
 import { listTicketRows } from '../repositories/tickets';
 import { inTransaction, notify, type UserContext } from './context';
 import { assertMaySubmit } from './doneTickets';
-import { requireProject, requireTicketScope, ticketKeyOf, type TicketScope } from './lookups';
-import { WORKFLOW_VERBS, workflowMoveText, type WorkflowVerb } from './statusEvents';
+import { requireProject, ticketKeyOf, type TicketScope } from './lookups';
+import { WORKFLOW_VERBS } from './statusEvents';
 import { pushToUser } from './push';
 import { readyPush } from './reviewPush';
-import type { PlannedChange } from './ticketChanges';
 import { getTicketDetailById } from './ticketQueries';
-import { enterStatus, eventEntry, writeTicket, type WrittenTicket } from './ticketWrites';
+import { writeTicket, type WrittenTicket } from './ticketWrites';
+import {
+  followChoice,
+  loadWorkflowGraph,
+  moveToStep,
+  requireWorkflowScope,
+  ticketAt,
+  workflowScopeOf,
+  type WorkflowScope,
+} from './workflowArrows';
 
+type ClaimValues = z.output<typeof claimTicketInput>;
 type SubmitValues = z.output<typeof submitWorkInput>;
 type ReviewValues = z.output<typeof reviewInput>;
 
 const CLAIMABLE: ReadonlySet<StatusCategory> = new Set(['todo', 'in_progress']);
-
-export async function transition(
-  trx: Db,
-  actor: Actor,
-  scope: TicketScope,
-  move: { target: StatusRow; verb: WorkflowVerb },
-): Promise<PlannedChange> {
-  if (move.target.id === scope.status.id) return { changes: {}, entries: [eventEntry(move.verb)] };
-
-  return {
-    changes: await enterStatus(trx, actor, move.target),
-    entries: [eventEntry(workflowMoveText(move.verb, move.target.name))],
-  };
-}
 
 async function finishDetail(ctx: UserContext, written: WrittenTicket): Promise<TicketDetail> {
   notify(ctx, written.ticket.projectId, written.ticket.id);
@@ -47,19 +46,30 @@ async function finishDetail(ctx: UserContext, written: WrittenTicket): Promise<T
   return getTicketDetailById(ctx.db, ctx.scope, written.ticket.id);
 }
 
-async function claimInScope(
-  trx: Db,
-  ctx: UserContext,
-  actor: Actor,
-  scope: TicketScope,
-): Promise<WrittenTicket> {
+// Where a person's claim went before workflows: To do moves to In progress, In progress stays.
+function personClaimTarget(scope: TicketScope): StatusRow {
   if (!CLAIMABLE.has(scope.status.category)) {
     throw conflict(`${ticketKeyOf(scope)} is in ${scope.status.name} and can't be claimed.`);
   }
 
-  const target =
-    scope.status.category === 'todo' ? resolveStatus(scope.statuses, 'in_progress') : scope.status;
-  const plan = await transition(trx, actor, scope, { target, verb: WORKFLOW_VERBS.claim });
+  return scope.status.category === 'todo'
+    ? resolveStatus(scope.statuses, 'in_progress')
+    : scope.status;
+}
+
+async function claimInScope(
+  trx: Db,
+  ctx: UserContext,
+  actor: Actor,
+  { scope, request }: { scope: WorkflowScope; request: Pick<ClaimRequest, 'to' | 'first'> },
+): Promise<WrittenTicket> {
+  const choice = chooseClaim({ ticket: ticketAt(scope), graph: scope.graph, ...request });
+  const target = followChoice(actor, scope, {
+    choice,
+    to: request.to,
+    personTarget: () => personClaimTarget(scope),
+  });
+  const plan = await moveToStep(trx, actor, scope, { target, verb: WORKFLOW_VERBS.claim });
   const takesOver = actor.kind === 'agent' && !scope.ticket.assignee;
 
   return writeTicket(trx, ctx.now, {
@@ -75,14 +85,18 @@ export async function claimTicket(
   ctx: UserContext,
   actor: Actor,
   key: string,
+  input: ClaimValues = {},
 ): Promise<TicketDetail> {
-  const written = await inTransaction(ctx, async (trx) =>
-    claimInScope(trx, ctx, actor, await requireTicketScope(trx, ctx.scope, key)),
-  );
+  const written = await inTransaction(ctx, async (trx) => {
+    const scope = await requireWorkflowScope(trx, ctx.scope, key);
+
+    return claimInScope(trx, ctx, actor, { scope, request: input });
+  });
 
   return finishDetail(ctx, written);
 }
 
+// Takes the first claim arrow by position: the agent asked for any ticket, not a step.
 export async function claimNext(
   ctx: UserContext,
   actor: Actor,
@@ -90,12 +104,15 @@ export async function claimNext(
 ): Promise<TicketDetail | null> {
   const written = await inTransaction(ctx, async (trx) => {
     const project = await requireProject(trx, ctx.scope, projectKey);
+    const tickets = await listTicketRows(trx, project.id);
     const statuses = await listStatusRows(trx, project.id);
-    const ticket = pickNextTicket(await listTicketRows(trx, project.id), statuses);
-    const status = statuses.find((candidate) => candidate.id === ticket?.statusId);
-    if (!ticket || !status) return null;
+    const graph = await loadWorkflowGraph(trx, project.id);
+    const ticket = pickNextClaimable(tickets, graph, statuses);
+    if (!ticket) return null;
 
-    return claimInScope(trx, ctx, actor, { ticket, project, statuses, status });
+    const scope = workflowScopeOf({ ticket, project }, statuses, graph);
+
+    return claimInScope(trx, ctx, actor, { scope, request: { first: true } });
   });
 
   return written ? finishDetail(ctx, written) : null;
@@ -119,10 +136,16 @@ export async function submitWork(
   input: SubmitValues,
 ): Promise<TicketDetail> {
   const written = await inTransaction(ctx, async (trx) => {
-    const scope = await requireTicketScope(trx, ctx.scope, key);
+    const scope = await requireWorkflowScope(trx, ctx.scope, key);
     assertMaySubmit(actor, scope);
-    const target = resolveStatus(scope.statuses, 'in_review');
-    const plan = await transition(trx, actor, scope, { target, verb: WORKFLOW_VERBS.submit });
+
+    const request = { ticket: ticketAt(scope), graph: scope.graph, action: 'submit' as const };
+    const target = followChoice(actor, scope, {
+      choice: chooseArrow({ ...request, to: input.to }),
+      to: input.to,
+      personTarget: () => resolveStatus(scope.statuses, 'in_review'),
+    });
+    const plan = await moveToStep(trx, actor, scope, { target, verb: WORKFLOW_VERBS.submit });
 
     return writeTicket(trx, ctx.now, {
       ticket: scope.ticket,
@@ -138,6 +161,15 @@ export async function submitWork(
   return finishDetail(ctx, written);
 }
 
+// Where a person's review went before workflows, from Need review only.
+function personReviewTarget(scope: TicketScope, approved: boolean): StatusRow {
+  if (scope.status.category !== 'in_review') {
+    throw conflict(`${ticketKeyOf(scope)} is not waiting for review.`);
+  }
+
+  return resolveStatus(scope.statuses, approved ? 'reviewed' : 'todo');
+}
+
 export async function reviewTicket(
   ctx: UserContext,
   actor: Actor,
@@ -145,17 +177,21 @@ export async function reviewTicket(
   input: ReviewValues,
 ): Promise<TicketDetail> {
   const { written, ready } = await inTransaction(ctx, async (trx) => {
-    const scope = await requireTicketScope(trx, ctx.scope, key);
-    if (scope.status.category !== 'in_review') {
-      throw conflict(`${ticketKeyOf(scope)} is not waiting for review.`);
-    }
-
+    const scope = await requireWorkflowScope(trx, ctx.scope, key);
     const approved = input.verdict === 'approved';
-    const target = resolveStatus(scope.statuses, approved ? 'reviewed' : 'todo');
-    const plan = await transition(trx, actor, scope, {
+
+    const action = approved ? ('approve' as const) : ('request_changes' as const);
+    const request = { ticket: ticketAt(scope), graph: scope.graph, action, to: input.to };
+    const target = followChoice(actor, scope, {
+      choice: chooseArrow(request),
+      to: input.to,
+      personTarget: () => personReviewTarget(scope, approved),
+    });
+    const plan = await moveToStep(trx, actor, scope, {
       target,
       verb: approved ? WORKFLOW_VERBS.approve : WORKFLOW_VERBS.requestChanges,
     });
+
     const review = { verdict: input.verdict, rating: input.rating };
     const ticket = await writeTicket(trx, ctx.now, {
       ticket: scope.ticket,
@@ -164,7 +200,9 @@ export async function reviewTicket(
       entries: [{ type: 'review', text: input.summary, review }, ...plan.entries],
     });
 
-    return { written: ticket, ready: readyPush(actor, scope, { target, rating: input.rating }) };
+    const push = { target: target.status, rating: input.rating };
+
+    return { written: ticket, ready: readyPush(actor, scope, push) };
   });
   if (ready) pushToUser(ctx, ctx.scope, ready);
 

@@ -2,6 +2,8 @@ import {
   STATUS_CATEGORY_LABELS,
   STATUS_COLORS,
   findStatusByName,
+  firstUnusedColor,
+  sameColor,
   type CreateStatusInput,
   type Status,
   type StatusCategory,
@@ -22,9 +24,6 @@ export const LAST_STATUS_HINT = 'A project needs at least one status.';
 const COLOR_NAMES = ['Gray', 'Orange', 'Blue', 'Green', 'Indigo', 'Violet', 'Pink', 'Red', 'Teal'];
 const PALETTE: readonly string[] = STATUS_COLORS;
 
-export const sameColor = (left: string, right: string): boolean =>
-  left.toLowerCase() === right.toLowerCase();
-
 const paletteIndex = (color: string): number => PALETTE.findIndex((item) => sameColor(item, color));
 
 export const colorName = (color: string): string =>
@@ -32,14 +31,6 @@ export const colorName = (color: string): string =>
 
 export const colorChoices = (current: string): string[] =>
   paletteIndex(current) >= 0 ? [...PALETTE] : [current, ...PALETTE];
-
-export function firstUnusedColor(statuses: readonly Pick<Status, 'color'>[]): string {
-  const unused = PALETTE.find(
-    (color) => !statuses.some((status) => sameColor(status.color, color)),
-  );
-
-  return unused ?? PALETTE[statuses.length % PALETTE.length] ?? STATUS_COLORS[0];
-}
 
 export const newDraft = (statuses: readonly Status[]): StatusDraft => ({
   name: '',

@@ -1,4 +1,4 @@
-import { CircleDot, Ellipsis, PenLine, Plug, Tag, Trash2 } from 'lucide-react';
+import { CircleDot, Ellipsis, PenLine, Plug, Tag, Trash2, Workflow } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { IconButton, MenuConfirm, MenuItem, Popover } from '../../components';
 import { deleteMenuMessage } from './projectOptions';
@@ -59,6 +59,9 @@ export function ProjectOptionsMenu({ projectKey }: { projectKey: string }) {
           </MenuItem>
           <MenuItem icon={Tag} onClick={() => run(options.manageLabels)}>
             Manage labels
+          </MenuItem>
+          <MenuItem icon={Workflow} onClick={() => run(options.editWorkflow)}>
+            Workflow
           </MenuItem>
           <MenuItem icon={Plug} onClick={() => run(options.connect)}>
             Connect an agent
