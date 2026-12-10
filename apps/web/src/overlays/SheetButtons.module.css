@@ -43,9 +43,10 @@
     font-size: 17px;
   }
 
+  /* As large as Cancel beside it, as UIKit's Done is. */
   .action {
     min-height: var(--control-drawn);
-    font-size: 15px;
+    font-size: 17px;
   }
 
   /* Drawn as tall as the other phone controls, with a 44px touch target. */

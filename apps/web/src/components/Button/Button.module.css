@@ -74,7 +74,7 @@
   padding: 0 10px;
 }
 
-/* A full-width button reads at the body size, as the setting rows and segments beside it do. */
+/* A full-width button reads at its setting rows' size. */
 .lg {
   gap: 8px;
   min-height: 36px;
@@ -141,6 +141,12 @@
   }
 
   .text {
+    font-size: var(--size-input);
+  }
+
+  /* A full-width button sits among a sheet's rows and fields, which phones draw at 16px so iOS
+     never zooms into a field; it reads at their size. */
+  .lg {
     font-size: var(--size-input);
   }
 

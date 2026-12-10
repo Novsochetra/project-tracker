@@ -29,9 +29,13 @@
   font: var(--text-caption);
 }
 
-/* Full width, as iOS lays a setting's segmented control across its group. */
+/* Full width, as iOS lays a setting's segmented control across its group, at its rows' size. */
 .section .appearance {
   max-width: none;
+}
+
+.section .appearance button {
+  font-size: var(--size-body);
 }
 
 .note {
@@ -46,4 +50,15 @@
   margin: 0;
   color: var(--danger);
   font-size: var(--size-secondary);
+}
+
+@media (width < 768px),
+  (pointer: coarse) and (device-width < 600px),
+  (pointer: coarse) and (device-height < 600px) {
+  /* A phone sheet's rows read at its fields' 16px (docs/architecture.md §1.17): the segments and
+     the line above the buttons too. */
+  .signedIn,
+  .section .appearance button {
+    font-size: var(--size-input);
+  }
 }
