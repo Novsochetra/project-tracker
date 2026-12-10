@@ -40,6 +40,10 @@ describe.each(DIALECTS)('moving a tracker with a workflow into %s', (dialect) =>
       ['step-s-todo', 's-todo', 'To do'],
       ['step-s-done', 's-done', 'Done'],
     ]);
-    expect(workflow.arrows).toEqual([]);
+    // With no In progress or Need review status, claim and submit leave a ticket at To do.
+    expect(workflow.arrows.map((arrow) => [arrow.id, arrow.fromStepId, arrow.toStepId])).toEqual([
+      ['step-s-todo-claim', 'step-s-todo', 'step-s-todo'],
+      ['step-s-todo-submit', 'step-s-todo', 'step-s-todo'],
+    ]);
   });
 });

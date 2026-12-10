@@ -2,6 +2,7 @@ import {
   PROJECT_TEMPLATE_NAMES,
   PROJECT_TEMPLATES,
   WORKFLOW_STEP_SPACING,
+  WORKFLOW_STEPS_MAX,
   type ErrorBody,
   type ProjectDetail,
   type StatusCategory,
@@ -42,9 +43,12 @@ describe.each(DIALECTS)('statuses and workflow steps (%s)', (dialect) => {
       expect(workflow.steps.map((step) => step.name)).toEqual(names);
       expect(arrowNames(workflow)).toEqual([
         `${todo} -claim-> ${doing}`,
+        `${todo} -submit-> ${review}`,
         `${doing} -submit-> ${review}`,
+        `${review} -submit-> ${review}`,
         `${review} -approve-> ${reviewed}`,
         `${review} -request_changes-> ${todo}`,
+        `${reviewed} -submit-> ${review}`,
       ]);
     }
   });
@@ -65,6 +69,31 @@ describe.each(DIALECTS)('statuses and workflow steps (%s)', (dialect) => {
       position: last.position + 1,
     });
     expect(workflow.arrows).toEqual(before.arrows);
+  });
+
+  it('refuses a new status once the workflow has as many steps as it can hold', async () => {
+    for (let index = detail.statuses.length; index < WORKFLOW_STEPS_MAX; index += 1) {
+      await api.client().createStatus('MOB', { name: `Status ${index}`, category: 'todo' });
+    }
+
+    const before = await read();
+    const refused = await api.post<ErrorBody>('/api/projects/MOB/statuses', {
+      name: 'One too many',
+      category: 'todo',
+    });
+    expect(refused).toEqual({
+      status: 409,
+      headers: expect.anything(),
+      body: {
+        error: {
+          code: 'conflict',
+          message:
+            'A workflow can have up to 40 steps. Remove a step from the workflow before adding a status.',
+        },
+      },
+    });
+    expect((await api.client().getProject('MOB')).statuses).toHaveLength(WORKFLOW_STEPS_MAX);
+    expect(await read()).toEqual(before);
   });
 
   it("numbers a new status's step when another step has its name", async () => {
@@ -99,7 +128,7 @@ describe.each(DIALECTS)('statuses and workflow steps (%s)', (dialect) => {
       'Reviewed',
       'Done',
     ]);
-    expect(arrowNames(workflow)).toEqual(DEFAULT_ARROWS.slice(1, 3));
+    expect(arrowNames(workflow)).toEqual([2, 3, 4, 6].map((index) => DEFAULT_ARROWS[index]));
     const moved = (await api.client().getTicket('MOB-1')).ticket;
     expect(moved).toMatchObject({ statusId: statusId('in_progress'), stepId: null });
   });
@@ -110,7 +139,7 @@ describe.each(DIALECTS)('statuses and workflow steps (%s)', (dialect) => {
     const workflow = await read();
 
     expect(workflow.version).toBe(before.version + 1);
-    expect(arrowNames(workflow)).toEqual([DEFAULT_ARROWS[0], DEFAULT_ARROWS[1], DEFAULT_ARROWS[3]]);
+    expect(arrowNames(workflow)).toEqual([0, 1, 2, 3, 5].map((index) => DEFAULT_ARROWS[index]));
     expect((await api.put('/api/projects/MOB/workflow', draftOf(workflow))).status).toBe(200);
   });
 
