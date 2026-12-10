@@ -8,5 +8,5 @@ export const REVIEW_RATING_SCALE = [
 
 export const REVIEW_VERDICT_RULES = [
   '   - "approved" only when the requirement is fully met and your verification passed.',
-  '   - Otherwise "changes_requested", with specific, actionable feedback: what is wrong, where, and what to do. The ticket goes back to To do for a worker.',
+  '   - Otherwise "changes_requested", with specific, actionable feedback: what is wrong, where, and what to do. The ticket goes back along the request-changes move, for a worker.',
 ];

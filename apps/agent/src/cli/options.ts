@@ -17,6 +17,7 @@ export const COMMAND_OPTIONS = {
   category: { type: 'string' },
   query: { type: 'string' },
   label: { type: 'string' },
+  'create-labels': { type: 'boolean' },
   assignee: { type: 'string' },
   due: { type: 'string' },
   summary: { type: 'string' },
@@ -27,6 +28,9 @@ export const COMMAND_OPTIONS = {
   verdict: { type: 'string' },
   rating: { type: 'string' },
   reopen: { type: 'boolean' },
+  to: { type: 'string' },
+  step: { type: 'string' },
+  reviewable: { type: 'boolean' },
 } as const satisfies NonNullable<ParseArgsConfig['options']>;
 
 export type CommandOption = keyof typeof COMMAND_OPTIONS;

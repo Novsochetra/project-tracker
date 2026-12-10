@@ -77,6 +77,15 @@ export const CUES = {
     tone('sine', [660, 990], { duration: 0.12, gain: 0.07 }),
     tone('sine', [1320, 1320], { start: 0.06, duration: 0.18, gain: 0.035 }),
   ],
+  // A workflow arrow drawn snaps up a fourth; one deleted slides back down.
+  connect: [
+    tone('sine', [660, 660], { duration: 0.07, gain: 0.05 }),
+    tone('sine', [880, 880], { start: 0.05, duration: 0.12, gain: 0.05 }),
+  ],
+  disconnect: [
+    tone('triangle', [880, 520], { duration: 0.12, gain: 0.05 }),
+    noise('lowpass', [1800, 500], { duration: 0.1, gain: 0.02 }),
+  ],
   done: [
     ...DONE_CHIME.map((pitch, i) =>
       tone('sine', [pitch, pitch], { start: i * 0.06, duration: 0.28 + i * 0.05, gain: 0.06 }),

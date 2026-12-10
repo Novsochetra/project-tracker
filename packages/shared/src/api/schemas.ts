@@ -20,6 +20,15 @@ import {
   TICKET_SEARCH_MAX,
   TICKET_TITLE_MAX,
 } from '../domain/ticket';
+import {
+  WORKFLOW_ACTIONS,
+  WORKFLOW_ARROWS_MAX,
+  WORKFLOW_CONDITION_MAX,
+  WORKFLOW_COORDINATE_MAX,
+  WORKFLOW_STEP_INSTRUCTIONS_MAX,
+  WORKFLOW_STEP_NAME_MAX,
+  WORKFLOW_STEPS_MAX,
+} from '../domain/workflow';
 import { toYmd } from '../logic/format';
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Use a hex color like #5B5BD6');
@@ -32,6 +41,12 @@ const dueDate = z.union([
     .refine(isRealDay, 'Use a real date like 2026-10-09'),
 ]);
 const id = z.string().min(1).max(64);
+const stepName = z
+  .string()
+  .trim()
+  .max(WORKFLOW_STEP_NAME_MAX, `A step's name can be up to ${WORKFLOW_STEP_NAME_MAX} characters.`);
+// The step to go to, when several arrows of the call's action leave the ticket's step.
+const toStep = stepName.optional();
 const attachmentIds = (owner: AttachmentOwner) =>
   z.array(id).max(MAX_NEW_ATTACHMENTS, tooManyFilesMessage(owner));
 
@@ -84,7 +99,18 @@ export type UpdateStatusInput = z.input<typeof updateStatusInput>;
 export const reorderStatusesInput = z.object({ ids: z.array(id).min(1) });
 export type ReorderStatusesInput = z.input<typeof reorderStatusesInput>;
 
-const labelName = z.string().trim().min(1).max(LABEL_NAME_MAX);
+export const LABEL_NAME_HIDDEN_CHARACTERS =
+  'A label name can’t hold line breaks, tabs or invisible characters.';
+// Names are printed into what agents read (a ticket's Labels line, "made the label …"), so a line
+// break could start an instruction there, and an invisible or decomposed letter could make a name
+// that looks like another label's. NFC first, so "é" typed either way is the same name.
+const labelName = z
+  .string()
+  .regex(/^[^\p{Cc}\p{Cf}]*$/u, LABEL_NAME_HIDDEN_CHARACTERS)
+  .normalize('NFC')
+  .trim()
+  .min(1)
+  .max(LABEL_NAME_MAX);
 const labelTemplate = z
   .string()
   .max(LABEL_TEMPLATE_MAX, 'A template can be up to 20,000 characters.');
@@ -121,6 +147,9 @@ const labelIds = z.array(id).max(TICKET_LABELS_MAX, TOO_MANY_LABELS);
 // A ticket from before the cap of 10 may hold up to 50: it can always drop some, and the tracker
 // refuses only a list that grows it past the cap.
 const changedLabelIds = z.array(id).max(50, TOO_MANY_LABELS);
+// Names of labels to add to the ticket, each made first, with its name only, when the project has
+// none of that name in any case (§1.14).
+const newLabels = z.array(labelName).max(TICKET_LABELS_MAX, TOO_MANY_LABELS);
 
 export const createTicketInput = z.object({
   title: z.string().trim().min(1, 'Add a title to create the ticket.').max(TICKET_TITLE_MAX),
@@ -131,6 +160,7 @@ export const createTicketInput = z.object({
   due: dueDate.default(''),
   attachmentIds: attachmentIds('ticket').default([]),
   labelIds: labelIds.default([]),
+  newLabels: newLabels.optional(),
   // From a client that may send the same create again: a repeat gets the ticket the first one made.
   clientId: id.optional(),
 });
@@ -144,11 +174,15 @@ export const updateTicketInput = z.object({
   title: z.string().max(TICKET_TITLE_MAX).optional(),
   description: z.string().max(TICKET_DESCRIPTION_MAX).optional(),
   statusId: id.optional(),
+  // The workflow step to put the ticket at; its status goes with it.
+  stepId: id.optional(),
   reopen,
   priority: z.enum(PRIORITIES).optional(),
   assignee: z.string().trim().max(TICKET_ASSIGNEE_MAX).optional(),
   due: dueDate.optional(),
   labelIds: changedLabelIds.optional(),
+  // Added to labelIds, or to the ticket's own labels when labelIds is not sent.
+  newLabels: newLabels.optional(),
 });
 export type UpdateTicketInput = z.input<typeof updateTicketInput>;
 
@@ -168,6 +202,7 @@ export const updateTicketRequest = updateTicketInput.extend({
 
 export const moveTicketInput = z.object({
   statusId: id,
+  stepId: id.optional(),
   beforeId: id.nullable().optional(),
   afterId: id.nullable().optional(),
   reopen,
@@ -205,6 +240,7 @@ export const submitWorkInput = z.object({
   files: z.string().max(REPORT_TEXT_MAX).default(''),
   output: z.string().max(REPORT_TEXT_MAX).default(''),
   next: z.string().max(REPORT_TEXT_MAX).default(''),
+  to: toStep,
 });
 export type SubmitWorkInput = z.input<typeof submitWorkInput>;
 
@@ -212,8 +248,61 @@ export const reviewInput = z.object({
   verdict: z.enum(REVIEW_VERDICTS),
   rating: z.number().int().min(1).max(5),
   summary: z.string().trim().min(1).max(REPORT_TEXT_MAX),
+  to: toStep,
 });
 export type ReviewInput = z.input<typeof reviewInput>;
+
+export const claimTicketInput = z.object({ to: toStep });
+export type ClaimTicketInput = z.input<typeof claimTicketInput>;
+
+// A canvas drag lands between pixels; the database keeps whole ones.
+const coordinate = z
+  .number()
+  .min(-WORKFLOW_COORDINATE_MAX)
+  .max(WORKFLOW_COORDINATE_MAX)
+  .transform(Math.round);
+
+// Names may be empty here: validateWorkflow says which step needs one.
+const workflowStepInput = z.object({
+  id,
+  statusId: id,
+  name: stepName,
+  instructions: z
+    .string()
+    .trim()
+    .max(
+      WORKFLOW_STEP_INSTRUCTIONS_MAX,
+      `A step's instructions can be up to ${WORKFLOW_STEP_INSTRUCTIONS_MAX.toLocaleString('en-US')} characters.`,
+    )
+    .default(''),
+  x: coordinate,
+  y: coordinate,
+});
+
+const workflowArrowInput = z.object({
+  id,
+  fromStepId: id,
+  toStepId: id,
+  action: z.enum(WORKFLOW_ACTIONS),
+  condition: z
+    .string()
+    .trim()
+    .max(WORKFLOW_CONDITION_MAX, `A condition can be up to ${WORKFLOW_CONDITION_MAX} characters.`)
+    .default(''),
+});
+
+// The whole graph, which replaces the saved one. `version` is the one it was edited from, so a
+// save over a newer one is refused (409 `stale`). Positions come from the order.
+export const workflowInput = z.object({
+  version: z.number().int().min(0).max(2_147_483_647),
+  steps: z
+    .array(workflowStepInput)
+    .max(WORKFLOW_STEPS_MAX, `A workflow can have up to ${WORKFLOW_STEPS_MAX} steps.`),
+  arrows: z
+    .array(workflowArrowInput)
+    .max(WORKFLOW_ARROWS_MAX, `A workflow can have up to ${WORKFLOW_ARROWS_MAX} arrows.`),
+});
+export type WorkflowInput = z.input<typeof workflowInput>;
 
 export const listTicketsQuery = z.object({
   status: z.string().max(40).optional(),

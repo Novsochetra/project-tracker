@@ -297,4 +297,29 @@ describe('createToastStore', () => {
     store.dispose();
     vi.useRealTimers();
   });
+  it('takes a toast away early when asked, and drops one still waiting its turn', () => {
+    vi.useFakeTimers();
+    const store = createToastStore();
+    const id = store.show('Arrow deleted', { undo: vi.fn() });
+    store.dismiss(id);
+    expect(store.getSnapshot().toast?.leaving).toBe(true);
+    vi.advanceTimersByTime(TOAST_EXIT_MS);
+    expect(store.getSnapshot().toast).toBeNull();
+
+    store.show("Text can't be kept", { kind: 'error', important: true });
+    const waiting = store.show('Step deleted', { undo: vi.fn() });
+    store.dismiss(waiting);
+    vi.advanceTimersByTime(TOAST_UNDO_MS + TOAST_EXIT_MS);
+    expect(store.getSnapshot().toast).toBeNull();
+
+    const shown = store.show('MOB-3 moved to Done');
+    store.show('MOB-4 moved to Done');
+    store.dismiss(shown);
+    expect(store.getSnapshot().toast).toMatchObject({
+      text: 'MOB-4 moved to Done',
+      leaving: false,
+    });
+    store.dispose();
+    vi.useRealTimers();
+  });
 });

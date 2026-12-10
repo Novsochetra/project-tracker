@@ -6,6 +6,7 @@ import type {
   Attachment,
   CheckInviteInput,
   CheckResetLinkInput,
+  ClaimTicketInput,
   CreateApiTokenInput,
   CreatedApiToken,
   CreatedInvite,
@@ -48,8 +49,8 @@ import type {
 } from '@tracker/shared';
 import { segment } from './asking';
 import type { ReadOptions } from './http';
-import { SearchClient } from './searchClient';
 import type { UploadOptions } from './upload';
+import { WorkflowClient } from './workflowClient';
 
 const attachmentFilePath = (attachmentId: string): string =>
   `/api/attachments/${segment(attachmentId)}/file`;
@@ -61,7 +62,7 @@ const listQuery = (query: ListTicketsQuery) => ({
   label: query.label,
 });
 
-export class TrackerClient extends SearchClient {
+export class TrackerClient extends WorkflowClient {
   listProjects = () => this.http.request<ProjectSummary[]>('GET', '/api/projects');
 
   createProject = (input: CreateProjectInput) =>
@@ -178,8 +179,11 @@ export class TrackerClient extends SearchClient {
       allowEmpty: true,
     });
 
-  claimTicket = (ticketKey: string) =>
-    this.http.request<TicketDetail>('POST', `/api/tickets/${segment(ticketKey)}/claim`);
+  // `to`: the step to go to, when several claim arrows leave the ticket's step.
+  claimTicket = (ticketKey: string, input?: ClaimTicketInput) =>
+    this.http.request<TicketDetail>('POST', `/api/tickets/${segment(ticketKey)}/claim`, {
+      body: input,
+    });
 
   submitForReview = (ticketKey: string, input: SubmitWorkInput) =>
     this.http.request<TicketDetail>('POST', `/api/tickets/${segment(ticketKey)}/submit`, {

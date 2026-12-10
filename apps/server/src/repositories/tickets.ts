@@ -160,7 +160,7 @@ export async function updateTicketRow(db: Db, id: string, changes: TicketChanges
 }
 
 export type TicketMatch = Partial<
-  Pick<TicketRow, 'statusId' | 'title' | 'description' | 'assignee'>
+  Pick<TicketRow, 'statusId' | 'stepId' | 'title' | 'description' | 'assignee'>
 >;
 
 // Writes only while the row still has the matched values, which another connection may have
@@ -173,7 +173,11 @@ export async function updateTicketMatching(
 ): Promise<boolean> {
   let update = db.updateTable('tickets').set(changes).where('id', '=', id);
   for (const [column, value] of Object.entries(match)) {
-    update = update.where(column as keyof TicketMatch, '=', value);
+    // `= NULL` matches no row in SQL.
+    update =
+      value === null
+        ? update.where(column as keyof TicketMatch, 'is', null)
+        : update.where(column as keyof TicketMatch, '=', value);
   }
 
   const result = await update.executeTakeFirst();

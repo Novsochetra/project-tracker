@@ -1,10 +1,11 @@
 import { replacedDescription, type Activity } from '@tracker/shared';
 import { cutText, fenced, formatCount } from './text';
 
-// The room one text file gets (MAX_TEXT_CHARS), shared by every description an agent's edit kept,
-// so a ticket edited many times stays readable for an agent (PT-280). The newest goes first: it
-// is the one a person is likeliest to ask for back, and the app keeps every one whole.
-export const OLD_DESCRIPTIONS_BUDGET_CHARS = 20_000;
+// Shared by every description an agent's edit kept, so a ticket edited many times stays readable
+// for an agent (PT-280); 14,000 leaves the Step block its room under TICKET_TEXT_BOUND_CHARS. The
+// newest goes first: it is the one a person is likeliest to ask for back, and the app keeps every
+// one whole.
+export const OLD_DESCRIPTIONS_BUDGET_CHARS = 14_000;
 
 // A few lines of an old text say little and still need the cut note, so a smaller leftover only
 // notes a description that doesn't fit whole.

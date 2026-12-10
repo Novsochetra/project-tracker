@@ -113,6 +113,25 @@
   white-space: nowrap;
 }
 
+.names {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.names .name {
+  flex: none;
+}
+
+.subtitle {
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .category {
   flex: none;
   color: var(--muted);

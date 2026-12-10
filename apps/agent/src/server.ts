@@ -12,9 +12,11 @@ import { keepCallAlive } from './tools/keepCallAlive';
 export const SERVER_NAME = 'tracker';
 
 const INSTRUCTIONS =
-  "The user's project tracker. Tickets move To do → In progress → Need review → Reviewed → Done. " +
-  'Workers: claim_next_ticket (or claim_ticket), do the work, add_comment for decisions and blockers, then ' +
-  'submit_for_review. Reviewers: list_tickets with category "in_review", get_ticket, verify the changes, then ' +
+  "The user's project tracker. Each project's workflow has steps with instructions, joined by moves " +
+  '(by default To do → In progress → Need review → Reviewed → Done). A ticket shows its Step block: the ' +
+  "step's instructions and the moves from there. Workers: claim_next_ticket (or claim_ticket), follow the " +
+  "step's instructions, add_comment for decisions and blockers, then take a move it lists, usually " +
+  'submit_for_review. Reviewers: list_tickets with reviewable true, get_ticket, verify the changes, then ' +
   'review_ticket. Agents never move tickets to Done; only a person does.';
 
 function registerTool(server: McpServer, tool: Tool, client: TrackerApi): void {

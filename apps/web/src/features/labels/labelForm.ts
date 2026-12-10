@@ -1,11 +1,12 @@
 import {
   findLabelByName,
+  firstUnusedColor,
+  sameColor,
   type CreateLabelInput,
   type Label,
   type TicketListItem,
   type UpdateLabelInput,
 } from '@tracker/shared';
-import { firstUnusedColor, sameColor } from '../statuses/statusForm';
 
 export interface LabelDraft {
   name: string;
@@ -16,6 +17,10 @@ export interface LabelDraft {
 
 export const LABELS_HELP =
   'Labels sort tickets by kind. A label can start a new ticket’s description and tell agents more.';
+
+// Agents make labels by name (§1.14), so the person can see which ones were not their own.
+export const madeByLine = (label: Pick<Label, 'createdByAgent'>): string | null =>
+  label.createdByAgent ? `Made by ${label.createdByAgent}` : null;
 
 export const newDraft = (labels: readonly Label[]): LabelDraft => ({
   name: '',

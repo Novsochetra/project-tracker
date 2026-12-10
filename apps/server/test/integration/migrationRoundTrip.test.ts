@@ -301,6 +301,7 @@ const DATA_MODEL: SchemaShape = {
       "instructions text not null default ''",
       'hide_name integer not null default 0',
       'position integer not null default 0',
+      'workflow_version integer not null default 0',
     ],
     indexes: ['index (owner_id)', 'unique (key)'],
     foreignKeys: [],
@@ -333,6 +334,7 @@ const DATA_MODEL: SchemaShape = {
       'created_at bigint not null',
       'updated_at bigint not null',
       'client_id text',
+      'step_id text',
     ],
     indexes: [
       'index (project_id, status_id, rank)',
@@ -493,6 +495,7 @@ const DATA_MODEL: SchemaShape = {
       "instructions text not null default ''",
       'position integer not null',
       'created_at bigint not null',
+      "created_by_agent text not null default ''",
     ],
     indexes: ['index (project_id)'],
     foreignKeys: ['project_id -> projects.id on delete cascade'],
@@ -508,6 +511,41 @@ const DATA_MODEL: SchemaShape = {
     foreignKeys: [
       'label_id -> labels.id on delete cascade',
       'ticket_id -> tickets.id on delete cascade',
+    ],
+  },
+  workflow_steps: {
+    columns: [
+      'id text primary key',
+      'project_id text not null',
+      'status_id text not null',
+      'name text not null',
+      "instructions text not null default ''",
+      'x integer not null',
+      'y integer not null',
+      'position integer not null',
+      'created_at bigint not null',
+    ],
+    indexes: ['index (project_id)'],
+    foreignKeys: [
+      'project_id -> projects.id on delete cascade',
+      'status_id -> statuses.id on delete cascade',
+    ],
+  },
+  workflow_arrows: {
+    columns: [
+      'id text primary key',
+      'project_id text not null',
+      'from_step_id text not null',
+      'to_step_id text not null',
+      'action text not null',
+      "condition text not null default ''",
+      'position integer not null',
+    ],
+    indexes: ['index (project_id)', 'unique (from_step_id, to_step_id, action)'],
+    foreignKeys: [
+      'from_step_id -> workflow_steps.id on delete cascade',
+      'project_id -> projects.id on delete cascade',
+      'to_step_id -> workflow_steps.id on delete cascade',
     ],
   },
 };

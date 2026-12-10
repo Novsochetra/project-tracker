@@ -14,6 +14,7 @@ export interface ProjectOptions {
   edit: () => void;
   manageStatuses: () => void;
   manageLabels: () => void;
+  editWorkflow: () => void;
   connect: () => void;
   deleteProject: (onDeleted: () => void) => void;
   resetDelete: () => void;
@@ -54,6 +55,7 @@ export function useProjectOptions(projectKey: string): ProjectOptions {
     edit: () => sheets.open({ type: 'editProject', projectKey: key }),
     manageStatuses: () => sheets.open({ type: 'statuses', projectKey: key }),
     manageLabels: () => sheets.open({ type: 'labels', projectKey: key }),
+    editWorkflow: () => sheets.open({ type: 'workflow', projectKey: key }),
     connect: () => sheets.open({ type: 'connect' }),
     deleteProject,
     resetDelete: remove.reset,

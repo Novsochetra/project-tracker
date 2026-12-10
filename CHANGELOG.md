@@ -2,6 +2,13 @@
 
 `npm run release` adds an entry for each release, newest first (docs/releasing.md).
 
+## v2.7.0 (2026-12-10)
+
+- Workflows: each project draws its own workflow under ••• → Workflow, as steps with instructions for agents joined by arrows (a canvas on desktop, a list on phones). Agents claim, submit and review only along the arrows and are told the moves they can make; moving a ticket stays free, and only a person edits a workflow or moves a ticket to Done. Every project starts with a workflow that does exactly what agents did before
+- Agents see the step a ticket is at, with its instructions and moves, in every ticket they read, and get `get_workflow`, `to` for picking between moves, and reviewable tickets in `list_tickets` (the CLI has the same)
+- Agents can make a label by name (`create_label`, or `create_missing_labels` on a ticket), at most 50 per project; its color is picked for them, only a person sets its template and instructions, and Manage labels shows which agent made it
+- Label names refuse line breaks, tabs and invisible characters
+
 ## v2.6.1 (2026-12-10)
 
 - Sheets, switches, focused fields and menus use the app's own ink instead of iOS's indigo, so they look like the screens they open over; the ••• menu is a white card like the app's other menus

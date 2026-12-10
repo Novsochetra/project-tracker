@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import {
   findLabelByName,
-  STATUS_COLORS,
+  type Actor,
   type createLabelInput,
   type Label,
   type updateLabelInput,
@@ -11,56 +10,50 @@ import type { LabelRow } from '../db/labelTables';
 import type { Db } from '../db/schema';
 import { conflict, invalidInput } from '../errors';
 import { updateProjectRow } from '../repositories/projects';
-import { deleteLabelRow, insertLabel, listLabelRows, updateLabelRow } from '../repositories/labels';
+import { deleteLabelRow, listLabelRows, updateLabelRow } from '../repositories/labels';
 import { changedFields, isEmpty } from '../util';
 import { inTransaction, notify, type UserContext } from './context';
+import { findOrMakeLabel } from './labelMaking';
 import { requireLabel, requireProject } from './lookups';
 import { toLabel } from './mappers';
 
 type CreateLabelValues = z.output<typeof createLabelInput>;
 type UpdateLabelValues = z.output<typeof updateLabelInput>;
 
-// A new label goes above the others, so the newest release label leads every list.
-const topPosition = (labels: readonly LabelRow[]): number =>
-  labels.reduce((min, label) => Math.min(min, label.position - 1), 0);
+const nameTaken = (label: LabelRow) => conflict(`A label named “${label.name}” already exists.`);
 
 function assertUniqueName(labels: readonly LabelRow[], name: string, exceptId?: string): void {
   const clash = findLabelByName(labels, name);
-  if (clash && clash.id !== exceptId) {
-    throw conflict(`A label named “${clash.name}” already exists.`);
-  }
+  if (clash && clash.id !== exceptId) throw nameTaken(clash);
 }
 
 const touchProject = (ctx: UserContext, trx: Db, projectId: string) =>
   updateProjectRow(trx, projectId, { updatedAt: ctx.now() });
 
+export interface CreatedLabel {
+  label: Label;
+  made: boolean;
+}
+
+// An agent that names a label the project has gets that label, so a retry is safe; a person is
+// told the name is taken, as the app offers the existing label instead.
 export async function createLabel(
   ctx: UserContext,
+  actor: Actor,
   projectKey: string,
-  input: CreateLabelValues,
-): Promise<Label> {
-  const label = await inTransaction(ctx, async (trx) => {
+  values: CreateLabelValues,
+): Promise<CreatedLabel> {
+  const outcome = await inTransaction(ctx, async (trx) => {
     const project = await requireProject(trx, ctx.scope, projectKey);
-    const labels = await listLabelRows(trx, project.id);
-    assertUniqueName(labels, input.name);
-    const row: LabelRow = {
-      id: randomUUID(),
-      projectId: project.id,
-      name: input.name,
-      color: input.color ?? STATUS_COLORS[labels.length % STATUS_COLORS.length] ?? STATUS_COLORS[0],
-      template: input.template,
-      instructions: input.instructions,
-      position: topPosition(labels),
-      createdAt: ctx.now(),
-    };
-    await insertLabel(trx, row);
-    await touchProject(ctx, trx, project.id);
+    const making = { projectId: project.id, actor, values };
+    const found = await findOrMakeLabel(trx, ctx, making);
+    if (!found.made && actor.kind === 'human') throw nameTaken(found.label);
 
-    return row;
+    return found;
   });
-  notify(ctx, label.projectId);
+  if (outcome.made) notify(ctx, outcome.label.projectId);
 
-  return toLabel(label);
+  return { label: toLabel(outcome.label), made: outcome.made };
 }
 
 export async function updateLabel(

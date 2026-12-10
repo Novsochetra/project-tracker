@@ -17,6 +17,7 @@ const bug: Label = {
   instructions: '',
   position: 0,
   createdAt: 1,
+  createdByAgent: '',
 };
 
 function fakeLabelServer(labels: Label[] = []) {
@@ -121,6 +122,16 @@ describe('the Labels sheet', () => {
     expect(added).toHaveFocus();
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
     delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('says which agent made a label, under its name, and nothing under the person’s', async () => {
+    const release: Label = { ...bug, id: 'l-v14', name: 'v1.4', createdByAgent: 'Claude' };
+    await openSheet(fakeLabelServer([release, bug]));
+    const made = within(sheet()).getByRole('button', { name: /^v1\.4/ });
+    expect(within(made).getByText('Made by Claude')).toBeInTheDocument();
+    expect(made).toHaveAccessibleName(/^v1\.4,\s*Made by Claude/);
+    const own = within(sheet()).getByRole('button', { name: /^Bug/ });
+    expect(own).not.toHaveTextContent('Made by');
   });
 
   it('says when a name is taken, ignoring case', async () => {

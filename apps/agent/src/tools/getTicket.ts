@@ -17,7 +17,9 @@ export const getTicket = defineTool({
     'left out, are listed with a download URL; when the agent uses an API token, downloads need it as ' +
     '"Authorization: Bearer <token>". The old descriptions that agent edits replaced share ' +
     `${formatCount(OLD_DESCRIPTIONS_BUDGET_CHARS)} characters, the newest first; the rest are noted as kept ` +
-    'in the app. Read the ticket like this before you work on it or review it.',
+    "in the app. After the project's and labels' instructions comes the Step block: the ticket's step in the " +
+    "project's workflow, that step's instructions and the moves an agent can make from there, each with its " +
+    'tool. Read the ticket like this before you work on it or review it.',
   input: z.object({ ticket: ticketKey }),
   readOnly: true,
   async handler(client, { ticket }) {

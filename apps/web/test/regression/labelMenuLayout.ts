@@ -18,6 +18,7 @@ export const label = (id: string, name: string, position: number): Label => ({
   instructions: '',
   position,
   createdAt: 1,
+  createdByAgent: '',
 });
 
 const rect = (box: { top: number; bottom: number; left?: number; right?: number }): DOMRect =>

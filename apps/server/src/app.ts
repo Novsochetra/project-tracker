@@ -30,6 +30,7 @@ import { searchRoutes } from './http/routes/search';
 import { ticketRoutes } from './http/routes/tickets';
 import { tokenRoutes } from './http/routes/tokens';
 import { workflowRoutes } from './http/routes/workflow';
+import { workflowGraphRoutes } from './http/routes/workflowGraph';
 import { mountWebApp } from './http/static';
 import { createPusher, type PushOptions } from './push/pusher';
 import type { ServiceContext } from './services/context';
@@ -82,6 +83,7 @@ function createApi(ctx: ServiceContext, deps: AppDeps): Hono<AppEnv> {
     .route('/', doneMoveRoutes(ctx))
     .route('/', searchRoutes(ctx))
     .route('/', workflowRoutes(ctx))
+    .route('/', workflowGraphRoutes(ctx))
     .route('/', activityRoutes(ctx))
     .route('/', attachmentRoutes(ctx))
     .route('/', questionRoutes(ctx))

@@ -13,8 +13,11 @@ export const COPIED_TABLES = [
   { name: 'tickets', references: ['projects', 'statuses'] },
   { name: 'activities', references: ['tickets'] },
   { name: 'attachments', references: ['tickets', 'activities'] },
+  // Every column is copied, created_by_agent (0042) too, so the agents' label cap holds after a move.
   { name: 'labels', references: ['projects'] },
   { name: 'ticketLabels', references: ['tickets', 'labels'] },
+  { name: 'workflowSteps', references: ['projects', 'statuses'] },
+  { name: 'workflowArrows', references: ['projects', 'workflowSteps'] },
 ] as const satisfies readonly CopiedTable[];
 
 export type CopiedTableName = (typeof COPIED_TABLES)[number]['name'];

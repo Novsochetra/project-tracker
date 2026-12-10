@@ -14,11 +14,12 @@ import {
   TOKEN_NOTE,
   type FileView,
 } from './attachments';
-import { SEP } from './text';
+import { SEP, titleText } from './text';
 
-// The description at its limit (50,000), the text files' budget (40,000) and the old descriptions'
-// (20,000), with room for the lines around them, tested with 20 kept edits. Each further kept edit
-// adds one short line, and instructions, comments, reports and reviews come on top (PT-294).
+// The description at its limit (50,000), the text files' budget (40,000), the old descriptions'
+// (14,000) and the Step block's (6,000), with room for the lines around them, tested with 20 kept
+// edits. Each further kept edit adds one short line, and instructions, comments, reports and reviews
+// come on top (PT-294).
 export const TICKET_TEXT_BOUND_CHARS = 120_000;
 
 const ticketLabels = ({ ticket, labels }: TicketDetail) => labelsOf(labels ?? [], ticket.labelIds);
@@ -50,12 +51,17 @@ const showsLink = (text: string, detail: TicketDetail, view: FileView): boolean 
     (file) => attachmentKind(file.mimeType) !== 'image' && text.includes(view.fileUrl(file)),
   );
 
-export function formatTicket(detail: TicketDetail, view: FileView = NO_FILE_CONTENT): string {
+export function formatTicket(
+  detail: TicketDetail,
+  view: FileView = NO_FILE_CONTENT,
+  step: readonly string[] = [],
+): string {
   const { ticket } = detail;
   const files = detail.attachments.filter((file) => file.activityId === null);
   const sections = [
-    [`# ${ticket.key}: ${ticket.title || 'Untitled'}`, fieldsLine(detail), projectLine(detail)],
+    [`# ${ticket.key}: ${titleText(ticket.title)}`, fieldsLine(detail), projectLine(detail)],
     instructionsBlock(detail.project, '##', ticketLabels(detail)),
+    step,
     ['## Description', ticket.description.trim() || '(No description.)'],
   ].filter((lines) => lines.length > 0);
   if (files.length > 0) sections.push(['## Attachments', ...formatAttachments(files, view)]);

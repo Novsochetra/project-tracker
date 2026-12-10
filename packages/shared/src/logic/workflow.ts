@@ -20,14 +20,20 @@ const byPriorityThenRank = (left: WorkItem, right: WorkItem): number =>
   left.rank - right.rank ||
   left.num - right.num;
 
+// The ticket to work on next among those ready: High → Low priority, then manual order, then
+// number.
+export const pickNextBy = <T extends WorkItem>(
+  tickets: readonly T[],
+  isReady: (ticket: T) => boolean,
+): T | null => [...tickets.filter(isReady)].sort(byPriorityThenRank)[0] ?? null;
+
 export function pickNextTicket<T extends WorkItem>(
   tickets: readonly T[],
   statuses: readonly Status[],
 ): T | null {
   const category = categoryOf(statuses);
-  const ready = tickets.filter((ticket) => category(ticket.statusId) === 'todo');
 
-  return [...ready].sort(byPriorityThenRank)[0] ?? null;
+  return pickNextBy(tickets, (ticket) => category(ticket.statusId) === 'todo');
 }
 
 const SENT_BACK_TO: readonly StatusCategory[] = ['todo', 'in_progress'];

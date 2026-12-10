@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import type { z } from 'zod';
 import type { Tool } from '../tools/tool';
 import { findCommand, type Command, type Plan } from './commands';
+import { UsageError } from './usageError';
 import {
   COMMAND_OPTIONS,
   GLOBAL_OPTIONS,
@@ -10,16 +11,7 @@ import {
   type GlobalValues,
 } from './options';
 
-export class UsageError extends Error {
-  override name = 'UsageError';
-
-  constructor(
-    message: string,
-    readonly usage?: string,
-  ) {
-    super(message);
-  }
-}
+export { UsageError };
 
 export interface ParsedArgs {
   command: string | undefined;
@@ -80,11 +72,23 @@ function validate(plan: Plan, command: Command): Prepared {
   return { tool: plan.tool, input: result.data };
 }
 
+function withoutSubcommand(command: Command, parsed: ParsedArgs): ParsedArgs {
+  if (!command.subcommand) return parsed;
+
+  const [word, ...args] = parsed.args;
+  if (word === command.subcommand) return { ...parsed, args };
+
+  const problem =
+    word === undefined ? 'Missing' : `Unknown "${command.name}" command "${word}". Use`;
+  throw new UsageError(`${problem} "${command.name} ${command.subcommand}".`, command.usage);
+}
+
 export function prepareCommand(parsed: ParsedArgs): Prepared {
   if (!parsed.command) throw new UsageError('Missing command.');
   const command = findCommand(parsed.command);
   if (!command) throw new UsageError(`Unknown command "${parsed.command}".`);
-  checkArgs(command, parsed);
+  const args = withoutSubcommand(command, parsed);
+  checkArgs(command, args);
 
-  return validate(command.plan(parsed.args, parsed.options), command);
+  return validate(command.plan(args.args, args.options), command);
 }

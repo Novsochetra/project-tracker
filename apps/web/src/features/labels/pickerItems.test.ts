@@ -18,6 +18,7 @@ const label = (id: string, name: string, position: number): Label => ({
   instructions: '',
   position,
   createdAt: 1,
+  createdByAgent: '',
 });
 
 const BUG = label('l-bug', 'Bug', 0);
