@@ -16,7 +16,7 @@ interface StepListProps {
   onOpenStep: (stepId: string) => void;
 }
 
-// The phone edits the graph as a list: wiring boxes at 375px is fiddly (workflow-canvas.md §5).
+// The phone edits the graph as a list: wiring boxes at 375px is fiddly (docs/architecture.md §1.20).
 export function StepList({ editor, statuses, onOpenStep }: StepListProps) {
   const { draft, problem } = editor;
   const [adding, setAdding] = useState(false);
