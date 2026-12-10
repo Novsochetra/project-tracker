@@ -22,7 +22,9 @@ function movesBetween(before: ProjectBoard, after: ProjectBoard, keys: string[])
     const now = findBoardTicket(after, key);
     if (!was || !now || was.statusId === now.statusId) return [];
 
-    return [{ key: was.key, from: { statusId: was.statusId, rank: was.rank } }];
+    const from = { statusId: was.statusId, stepId: was.stepId ?? null, rank: was.rank };
+
+    return [{ key: was.key, from }];
   });
   const movedKeys = new Set(moved.map(({ key }) => key));
 

@@ -16,7 +16,14 @@ export const moveToDoneInput = z.object({
 });
 export type MoveToDoneInput = z.input<typeof moveToDoneInput>;
 
-export const ticketPlaceInput = z.object({ key: ticketKey, statusId: id, rank });
+// stepId is left out by an app from before workflow steps; the ticket then lands at its status's
+// first step, as it did then.
+export const ticketPlaceInput = z.object({
+  key: ticketKey,
+  statusId: id,
+  stepId: id.nullable().optional(),
+  rank,
+});
 export type TicketPlaceInput = z.input<typeof ticketPlaceInput>;
 
 export const undoMoveToDoneInput = z.object({
@@ -26,6 +33,8 @@ export type UndoMoveToDoneInput = z.input<typeof undoMoveToDoneInput>;
 
 export interface TicketPlace {
   statusId: string;
+  // Null for the status's first step.
+  stepId: string | null;
   rank: number;
 }
 

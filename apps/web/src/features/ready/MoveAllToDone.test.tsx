@@ -31,7 +31,10 @@ function LiveReady() {
 const reviewed = (num: number) =>
   listItem(num, STATUS.reviewed, -num * 1000, { title: `Ticket ${num}`, updatedAt: num });
 
-const placeOf = ({ key, statusId, rank }: TicketListItem) => ({ key, from: { statusId, rank } });
+const placeOf = ({ key, statusId, stepId, rank }: TicketListItem) => ({
+  key,
+  from: { statusId, stepId: stepId ?? null, rank },
+});
 
 // The tracker's side of it: what Ready for you lists, as each request leaves it. `skips` are keys
 // it leaves alone, as one moved on another device meanwhile.
@@ -131,9 +134,9 @@ describe('Move all to Done in Ready for you', () => {
     await waitFor(() => expect(rowKeys()).toEqual(['MOB-3', 'MOB-2', 'MOB-1']));
     expect(client.undoMoveToDone).toHaveBeenCalledTimes(1);
     expect(client.undoMoveToDone).toHaveBeenCalledWith([
-      { key: 'MOB-1', statusId: STATUS.reviewed, rank: -1000 },
-      { key: 'MOB-2', statusId: STATUS.reviewed, rank: -2000 },
-      { key: 'MOB-3', statusId: STATUS.reviewed, rank: -3000 },
+      { key: 'MOB-1', statusId: STATUS.reviewed, stepId: null, rank: -1000 },
+      { key: 'MOB-2', statusId: STATUS.reviewed, stepId: null, rank: -2000 },
+      { key: 'MOB-3', statusId: STATUS.reviewed, stepId: null, rank: -3000 },
     ]);
   });
 
@@ -176,7 +179,7 @@ describe('Move all to Done in Ready for you', () => {
     await user.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await screen.findByText('1 ticket moved back')).toBeInTheDocument();
     expect(client.undoMoveToDone).toHaveBeenCalledWith([
-      { key: 'MOB-3', statusId: STATUS.reviewed, rank: -3000 },
+      { key: 'MOB-3', statusId: STATUS.reviewed, stepId: null, rank: -3000 },
     ]);
   });
 
