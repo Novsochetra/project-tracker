@@ -58,7 +58,21 @@ describe('the Step block', () => {
     });
     const reply = await run(getTicket, client, { ticket: 'MOB-3' });
     expect(reply.text).toContain(
-      '## Step: To do\nMoves from here:\n- claim_ticket → In progress\n\n## Description',
+      '## Step: To do\nMoves from here:\n- claim_ticket → In progress\n' +
+        '- submit_for_review → Need review\n\n## Description',
+    );
+  });
+
+  it('prints an arrow back to its own step as staying there', async () => {
+    const client = fakeClient({
+      getTicket: returns(detail({ ticket: ticket({ statusId: 's3' }), status: statusAt(2) })),
+      getWorkflow: returns(defaultGraph()),
+    });
+    const reply = await run(getTicket, client, { ticket: 'MOB-3' });
+    expect(reply.text).toContain(
+      '## Step: Need review\nMoves from here:\n- submit_for_review → stays at Need review\n' +
+        '- review_ticket with verdict approved → Reviewed\n' +
+        '- review_ticket with verdict changes_requested → To do\n\n## Description',
     );
   });
 

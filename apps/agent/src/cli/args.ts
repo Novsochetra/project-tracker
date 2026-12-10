@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import type { z } from 'zod';
 import type { Tool } from '../tools/tool';
 import { findCommand, type Command, type Plan } from './commands';
+import { UsageError } from './usageError';
 import {
   COMMAND_OPTIONS,
   GLOBAL_OPTIONS,
@@ -10,16 +11,7 @@ import {
   type GlobalValues,
 } from './options';
 
-export class UsageError extends Error {
-  override name = 'UsageError';
-
-  constructor(
-    message: string,
-    readonly usage?: string,
-  ) {
-    super(message);
-  }
-}
+export { UsageError };
 
 export interface ParsedArgs {
   command: string | undefined;

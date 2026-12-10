@@ -8,9 +8,9 @@ import {
 } from '@tracker/shared';
 import { cutText, formatCount } from './text';
 
-// The step's name and instructions (up to 5,000 characters) always fit; only a step that very many
-// arrows leave, with long conditions, has moves left out, which get_workflow lists in full. It keeps
-// a ticket's text under TICKET_TEXT_BOUND_CHARS.
+// Keeps a ticket's text under TICKET_TEXT_BOUND_CHARS. The step's name and instructions (up to
+// 5,000 characters) always fit; after the longest instructions only a few moves with long
+// conditions do, and the rest are left out for get_workflow, which lists them all.
 export const STEP_TEXT_BUDGET_CHARS = 6_000;
 
 const leftOutNote = (count: number): string =>
@@ -39,7 +39,6 @@ const withinLimit = (step: WorkflowStep): WorkflowStep => ({
   instructions: cutText(step.instructions.trim(), WORKFLOW_STEP_INSTRUCTIONS_MAX),
 });
 
-// The Step block of a ticket: where it is in the workflow, what to do there and the moves from there.
 export function ticketStepText(ticket: TicketAtStep, graph: WorkflowGraph | null): string[] {
   const step = graph && currentStep(ticket, graph.steps);
   if (!graph || !step) return [];

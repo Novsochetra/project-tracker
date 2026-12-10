@@ -21,6 +21,15 @@ describe('stepTarget', () => {
     expect(ids(stepTarget('Need review', statuses(), defaultGraph()))).toEqual(['s3', 'step-s3']);
   });
 
+  it('says so when a step is in a status the project no longer lists', () => {
+    const graph = testsFirstGraph();
+    const withoutReview = statuses().filter((status) => status.id !== 's3');
+    expect(() => stepTarget('Design review', withoutReview, graph)).toThrow(
+      'The step "Design review" is in a status the project no longer has: the workflow changed ' +
+        'while the ticket was read. Try the move again.',
+    );
+  });
+
   it('lists the steps in board order when no step or status has the name', () => {
     expect(() => stepTarget('QA', statuses(), testsFirstGraph())).toThrow(
       'There is no step or status named "QA". Steps: "To do", "Write tests", "Need review", ' +

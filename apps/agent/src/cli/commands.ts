@@ -16,6 +16,7 @@ import { submitForReview } from '../tools/submitForReview';
 import type { Tool } from '../tools/tool';
 import { updateTicket } from '../tools/updateTicket';
 import type { CommandOption, CommandValues } from './options';
+import { UsageError } from './usageError';
 
 export interface Plan {
   tool: Tool;
@@ -35,6 +36,9 @@ export interface Command {
   required?: readonly CommandOption[];
   plan(args: readonly string[], options: CommandValues): Plan;
 }
+
+// Only a ticket's step has moves to choose from; claim_next_ticket takes the first.
+const CLAIM_TO_NEEDS_KEY = '--to needs a ticket key: claim MOB-3 --to STEP';
 
 const toNumber = (value: string | undefined): number | undefined =>
   value === undefined ? undefined : Number(value);
@@ -173,11 +177,17 @@ export const COMMANDS: readonly Command[] = [
       'Claim the next ticket waiting in a project, or one ticket, along its claim move. --to names the step when a ticket lists several.',
     args: ['PROJECT|KEY'],
     options: ['to'],
-    // --to needs a ticket, so with a project it fails as a ticket key.
-    plan: ([target = ''], { to }) =>
-      TICKET_KEY.test(target.trim()) || to !== undefined
-        ? { tool: claimTicket, input: { ticket: target, to } }
-        : { tool: claimNextTicket, input: { project: target } },
+    plan: ([target = ''], { to }) => {
+      if (TICKET_KEY.test(target.trim())) {
+        return { tool: claimTicket, input: { ticket: target, to } };
+      }
+
+      if (to !== undefined) {
+        throw new UsageError(CLAIM_TO_NEEDS_KEY, 'claim <PROJECT|KEY> [--to STEP]');
+      }
+
+      return { tool: claimNextTicket, input: { project: target } };
+    },
   },
   {
     name: 'submit',

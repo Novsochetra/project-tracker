@@ -17,7 +17,7 @@ export const claimNextTicket = defineTool({
     const detail = await client.claimNext(project);
     if (!detail) {
       return {
-        text: `No tickets to claim in ${project}: no ticket is at a step that a claim move leaves.`,
+        text: `No tickets to claim in ${project}: no ticket is at a step that a claim move leads on from.`,
         data: null,
       };
     }

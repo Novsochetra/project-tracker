@@ -297,9 +297,10 @@ describe('prepareCommand', () => {
   });
 
   it('claim <PROJECT> --to fails: --to needs a ticket', () => {
-    expect(usageError(['claim', 'MOB', '--to', 'Write tests']).message).toBe(
-      'ticket: Use a ticket key like MOB-3.',
-    );
+    expect(usageError(['claim', 'MOB', '--to', 'Write tests'])).toMatchObject({
+      message: '--to needs a ticket key: claim MOB-3 --to STEP',
+      usage: 'claim <PROJECT|KEY> [--to STEP]',
+    });
   });
 
   it('submit <KEY>', () => {

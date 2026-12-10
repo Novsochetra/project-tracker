@@ -26,6 +26,17 @@ function noStep(name: string, graph: WorkflowGraph, statuses: readonly Status[])
   );
 }
 
+// The workflow and the ticket are read apart, so a status deleted in between can leave a step
+// without one.
+function statusOfStep(step: WorkflowStep, statuses: readonly Status[]): Status {
+  const status = statuses.find((candidate) => candidate.id === step.statusId);
+  if (status) return status;
+
+  throw new ToolError(
+    `The step "${step.name}" is in a status the project no longer has: the workflow changed while the ticket was read. Try the move again.`,
+  );
+}
+
 const firstStepOf = (status: Status, graph: WorkflowGraph): WorkflowStep | null =>
   currentStep({ statusId: status.id }, graph.steps) ?? null;
 
@@ -39,8 +50,7 @@ export function stepTarget(
   if (!graph) return { status: statusByName(statuses, name), step: null };
 
   const step = findStepByName(graph.steps, name);
-  const stepStatus = step && statuses.find((status) => status.id === step.statusId);
-  if (step && stepStatus) return { status: stepStatus, step };
+  if (step) return { status: statusOfStep(step, statuses), step };
 
   const status = findStatusByName(statuses, name);
   if (!status) throw noStep(name, graph, statuses);
@@ -55,7 +65,6 @@ export interface MoveRequest {
   step?: string | undefined;
 }
 
-// What move_ticket was asked for: a status as before, a step, or both when they agree.
 export function moveTarget(
   request: MoveRequest,
   statuses: readonly Status[],

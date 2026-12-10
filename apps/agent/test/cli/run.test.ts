@@ -124,7 +124,7 @@ describe('tracker <command>', () => {
     const tracker = fakeClient({ claimNext: returns(null) });
     expect(await cli(['claim', 'MOB'], tracker)).toMatchObject({
       code: EXIT_OK,
-      stdout: 'No tickets to claim in MOB: no ticket is at a step that a claim move leaves.',
+      stdout: 'No tickets to claim in MOB: no ticket is at a step that a claim move leads on from.',
     });
     expect((await cli(['claim', 'MOB', '--json'], tracker)).stdout).toBe('null');
   });

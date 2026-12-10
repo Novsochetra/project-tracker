@@ -11,10 +11,12 @@ describe('ticketStepText', () => {
       '## Step: To do',
       'Moves from here:',
       '- claim_ticket → In progress',
+      '- submit_for_review → Need review',
     ]);
     expect(ticketStepText(ticket({ statusId: 's3' }), defaultGraph())).toEqual([
       '## Step: Need review',
       'Moves from here:',
+      '- submit_for_review → stays at Need review',
       '- review_ticket with verdict approved → Reviewed',
       '- review_ticket with verdict changes_requested → To do',
     ]);
@@ -40,8 +42,8 @@ describe('ticketStepText', () => {
   });
 
   it('says only a person moves a ticket on from a step no arrow leaves', () => {
-    expect(ticketStepText(ticket({ statusId: 's4' }), defaultGraph())).toEqual([
-      '## Step: Reviewed',
+    expect(ticketStepText(ticket({ statusId: 's5' }), defaultGraph())).toEqual([
+      '## Step: Done',
       'No arrow leads on from here: only a person moves this ticket on.',
     ]);
   });

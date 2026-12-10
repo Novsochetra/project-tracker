@@ -15,9 +15,9 @@ describe('loadWorkflow', () => {
   });
 
   it("passes on any other error, such as a project that isn't there", async () => {
-    const getWorkflow = rejectWith(404, 'not_found', 'Project not found.');
+    const getWorkflow = rejectWith(404, 'not_found', 'Project NOPE was not found.');
     await expect(loadWorkflow(fakeClient({ getWorkflow }), 'NOPE')).rejects.toThrow(
-      'Project not found.',
+      'Project NOPE was not found.',
     );
   });
 });
