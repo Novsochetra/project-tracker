@@ -23,6 +23,7 @@ const label = (id: string, name: string, color: string, position: number): Label
   instructions: '',
   position,
   createdAt: 1,
+  createdByAgent: '',
 });
 
 const LABELS = [label('l-bug', 'Bug', '#B42318', 0), label('l-ui', 'UI', '#6E56CF', 1)];

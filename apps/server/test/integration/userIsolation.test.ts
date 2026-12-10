@@ -87,7 +87,6 @@ const personOnlyPaths = (world: AWorld) =>
   new Set([
     'PATCH /api/projects/MOB',
     'DELETE /api/projects/MOB',
-    'POST /api/projects/MOB/labels',
     'PUT /api/projects/MOB/labels/order',
     'PUT /api/projects/MOB/workflow',
     `PATCH /api/labels/${world.labelId}`,

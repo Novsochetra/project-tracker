@@ -40,7 +40,7 @@ export const personMovesToDone = refuseAgents('Only a person can move tickets to
 export const personUndoesDone = refuseAgents('Only a person undoes a move to Done.');
 
 // A label's instructions go into the tickets agents read, so an agent could rewrite what later
-// agents are told. Agents still put labels on tickets.
+// agents are told. Agents still put labels on tickets and make them by name (agentLabels.ts).
 export const personEditsLabels = refuseAgents('Only a person changes labels.');
 
 // A delete can't be undone and takes the ticket's whole history with it, so an agent, or a prompt

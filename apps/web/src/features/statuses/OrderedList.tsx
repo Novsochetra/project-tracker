@@ -16,6 +16,7 @@ export interface OrderedListProps<T extends OrderedItem> {
   dragDisabled: boolean;
   leading: (item: T) => ReactNode;
   hint?: (item: T) => string | null;
+  subtitle?: (item: T) => string | null;
   onEdit: (id: string) => void;
   renderEditor: (item: T) => ReactNode;
   rowRef: (id: string) => (element: HTMLButtonElement | null) => void;
@@ -59,6 +60,7 @@ export function OrderedList<T extends OrderedItem>(props: OrderedListProps<T>) {
               item={item}
               leading={props.leading(item)}
               hint={props.hint?.(item) ?? null}
+              subtitle={props.subtitle?.(item) ?? null}
               count={counts.get(item.id) ?? 0}
               editor={item.id === editingId ? renderEditor(item) : null}
               dragDisabled={props.dragDisabled}

@@ -2,6 +2,7 @@ import { addComment } from '../tools/addComment';
 import { attachFile } from '../tools/attachFile';
 import { claimNextTicket } from '../tools/claimNextTicket';
 import { claimTicket } from '../tools/claimTicket';
+import { createLabel } from '../tools/createLabel';
 import { createTicket } from '../tools/createTicket';
 import { TICKET_KEY } from '../tools/fields';
 import { getTicket } from '../tools/getTicket';
@@ -25,6 +26,8 @@ export interface Command {
   usage: string;
   summary: string;
   args: readonly string[];
+  // A word that must follow the command's name, as in "label create".
+  subcommand?: string;
   // The last argument takes every remaining word, so multi-word names need no quotes.
   rest?: boolean;
   options: readonly CommandOption[];
@@ -35,11 +38,13 @@ export interface Command {
 const toNumber = (value: string | undefined): number | undefined =>
   value === undefined ? undefined : Number(value);
 
-function withLabels({ label, ...options }: CommandValues): Record<string, unknown> {
-  if (label === undefined) return options;
+function withLabels(values: CommandValues): Record<string, unknown> {
+  const { label, 'create-labels': createLabels, ...options } = values;
+  const creating = createLabels ? { create_missing_labels: true } : {};
+  if (label === undefined) return { ...options, ...creating };
   const labels = label.split(',').map((name) => name.trim());
 
-  return { ...options, labels: labels.filter((name) => name !== '') };
+  return { ...options, ...creating, labels: labels.filter((name) => name !== '') };
 }
 
 export const COMMANDS: readonly Command[] = [
@@ -78,10 +83,10 @@ export const COMMANDS: readonly Command[] = [
   {
     name: 'create',
     usage:
-      'create <PROJECT> --title T [--description D] [--priority high|medium|low] [--status NAME] [--label "A, B"]',
-    summary: 'Create a ticket.',
+      'create <PROJECT> --title T [--description D] [--priority high|medium|low] [--status NAME] [--label "A, B"] [--create-labels]',
+    summary: 'Create a ticket. --create-labels makes the labels the project lacks first.',
     args: ['PROJECT'],
-    options: ['title', 'description', 'priority', 'status', 'label'],
+    options: ['title', 'description', 'priority', 'status', 'label', 'create-labels'],
     required: ['title'],
     plan: ([project], options) => ({
       tool: createTicket,
@@ -91,13 +96,28 @@ export const COMMANDS: readonly Command[] = [
   {
     name: 'update',
     usage:
-      'update <KEY> [--title T] [--description D] [--priority P] [--assignee NAME] [--due YYYY-MM-DD] [--label "A, B"]',
-    summary: 'Edit ticket fields. An empty --assignee, --due or --label clears it.',
+      'update <KEY> [--title T] [--description D] [--priority P] [--assignee NAME] [--due YYYY-MM-DD] [--label "A, B"] [--create-labels]',
+    summary:
+      'Edit ticket fields. An empty --assignee, --due or --label clears it. --create-labels makes the labels the project lacks first.',
     args: ['KEY'],
-    options: ['title', 'description', 'priority', 'assignee', 'due', 'label'],
+    options: ['title', 'description', 'priority', 'assignee', 'due', 'label', 'create-labels'],
     plan: ([ticket], options) => ({
       tool: updateTicket,
       input: { ticket, ...withLabels(options) },
+    }),
+  },
+  {
+    name: 'label',
+    usage: 'label create <PROJECT> <NAME…>',
+    summary:
+      'Make a label by its name, or get the one the project has. Only the User sets its color, template and instructions.',
+    subcommand: 'create',
+    args: ['PROJECT', 'NAME'],
+    rest: true,
+    options: [],
+    plan: ([project, ...name]) => ({
+      tool: createLabel,
+      input: { project, name: name.join(' ') },
     }),
   },
   {

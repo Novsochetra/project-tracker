@@ -17,6 +17,7 @@ export const COMMAND_OPTIONS = {
   category: { type: 'string' },
   query: { type: 'string' },
   label: { type: 'string' },
+  'create-labels': { type: 'boolean' },
   assignee: { type: 'string' },
   due: { type: 'string' },
   summary: { type: 'string' },

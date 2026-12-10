@@ -15,6 +15,7 @@ const TOOL_NAMES = [
   'get_ticket',
   'create_ticket',
   'update_ticket',
+  'create_label',
   'move_ticket',
   'add_comment',
   'attach_file',
