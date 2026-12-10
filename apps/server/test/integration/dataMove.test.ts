@@ -175,7 +175,7 @@ describe.each(DIALECTS)('a dry run into %s', (dialect) => {
         '  labels           0',
         '  ticket_labels    0',
         '  workflow_steps   2',
-        '  workflow_arrows  0',
+        '  workflow_arrows  2',
         expect.stringMatching(/^ {2}files {12}3 \(\d+ KB\)$/),
         `Would migrate the empty target first: ${Object.keys(MIGRATIONS).join(', ')}.`,
         expect.stringMatching(

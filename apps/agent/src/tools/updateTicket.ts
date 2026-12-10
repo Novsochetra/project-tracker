@@ -1,23 +1,37 @@
-import { parseTicketKey, TICKET_ASSIGNEE_MAX, type UpdateTicketInput } from '@tracker/shared';
+import {
+  parseTicketKey,
+  TICKET_ASSIGNEE_MAX,
+  type Ticket,
+  type UpdateTicketInput,
+} from '@tracker/shared';
 import type { TrackerApi } from '../client';
 import { z } from 'zod';
 import { ToolError } from '../errors';
 import { createMissingLabels, description, labelNames, priority, ticketKey, title } from './fields';
-import { chooseLabels, labelFields } from './labelsByName';
+import { assertLabelsMade, chooseLabels, labelFields } from './labelsByName';
 import { defineTool } from './tool';
 
+const projectOf = (client: TrackerApi, ticket: string) =>
+  client.getProject(parseTicketKey(ticket)?.projectKey ?? '');
+
 async function labelChoice(client: TrackerApi, ticket: string, names: string[], create = false) {
-  const project = await client.getProject(parseTicketKey(ticket)?.projectKey ?? '');
+  const project = await projectOf(client, ticket);
 
   return labelFields(chooseLabels(project.labels, names, create));
+}
+
+async function checkLabelsMade(client: TrackerApi, updated: Ticket, names: string[] = []) {
+  if (names.length === 0) return;
+
+  assertLabelsMade(updated, (await projectOf(client, updated.key)).labels, names);
 }
 
 export const updateTicket = defineTool({
   name: 'update_ticket',
   description:
     "Edit a ticket's title, description, priority, assignee, due date or labels. Only the fields you pass change; " +
-    'with create_missing_labels, labels the project lacks are made first. ' +
     'pass an empty string to clear the assignee or the due date. Returns which fields changed. ' +
+    'With create_missing_labels, labels the project lacks are made first. ' +
     'To change the status use move_ticket, or the claim, submit and review tools for the normal workflow.',
   input: z.object({
     ticket: ticketKey,
@@ -58,6 +72,7 @@ export const updateTicket = defineTool({
         ? fields
         : { ...fields, ...(await labelChoice(client, ticket, labels, create)) };
     const updated = await client.updateTicket(ticket, input);
+    await checkLabelsMade(client, updated, input.newLabels);
 
     return { text: `Updated ${updated.key}: ${changed.join(', ')}.`, data: updated };
   },

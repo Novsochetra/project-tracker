@@ -7,8 +7,10 @@ export const createLabel = defineTool({
   name: 'create_label',
   description:
     'Make a label in a project by its name, for tickets to carry (the release a ticket ships in, ' +
-    'such as "v1.4"). A name the project already has, in any case, gives that label instead, so ' +
-    'a retry is safe. You set only the name: the tracker picks its color, and only the User sets ' +
+    'such as "v1.4"). Use a label the project has when one fits (get_ticket and list_tickets ' +
+    'show them), and make one only when the ticket really needs a new one. A name the project ' +
+    'already has, in any case, gives that label instead, so a retry is safe. ' +
+    'You set only the name: the tracker picks its color, and only the User sets ' +
     `a label's template and instructions. Agents make at most ${AGENT_LABELS_MAX} labels per ` +
     'project; past that, ask the User. To put labels on a ticket as you create or edit it, ' +
     'create_ticket and update_ticket take create_missing_labels instead.',

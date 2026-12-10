@@ -82,6 +82,7 @@ function validate(plan: Plan, command: Command): Prepared {
 
 function withoutSubcommand(command: Command, parsed: ParsedArgs): ParsedArgs {
   if (!command.subcommand) return parsed;
+
   const [word, ...args] = parsed.args;
   if (word === command.subcommand) return { ...parsed, args };
 

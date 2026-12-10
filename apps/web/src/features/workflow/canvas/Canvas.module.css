@@ -1,0 +1,202 @@
+.canvas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.zoomLabel {
+  min-width: 52px;
+  height: 32px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--size-secondary);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .zoomLabel:hover {
+    background: var(--fill);
+  }
+}
+
+/* A gray area holding white cards, as a board column is, so the dark appearance raises them a
+   step (tokens.css). The dots move with the canvas, so a pan is seen even where no card is. */
+.viewport {
+  --surface: var(--grouped-surface);
+  --fill: var(--grouped-fill);
+  --fill-2: var(--grouped-fill-2);
+  --row-hover: var(--grouped-row-hover);
+
+  position: relative;
+  height: min(64vh, 620px);
+  overflow: hidden;
+  border-radius: var(--radius-group);
+  background-color: var(--grouped-bg);
+  background-image: radial-gradient(circle, var(--line) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  cursor: grab;
+  touch-action: none;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.viewport:active {
+  cursor: grabbing;
+}
+
+/* Cards take text selection back: their fields are typed in. */
+.layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: default;
+}
+
+.wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wire {
+  color: var(--muted);
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.wire[data-open] {
+  color: var(--accent);
+}
+
+.wire[data-problem] {
+  color: var(--danger);
+}
+
+.pending {
+  color: var(--accent);
+}
+
+.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.pending .line {
+  stroke-dasharray: 6 6;
+}
+
+.head {
+  fill: currentColor;
+}
+
+/* Wider than the line, so a click doesn't have to land on 2px. */
+.hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .wire:has(.hit:hover) {
+    color: var(--ink);
+  }
+}
+
+.chipSpot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  translate: -50% -50%;
+}
+
+.chip {
+  max-width: 200px;
+  height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: scale var(--duration-press) ease-out;
+}
+
+.chip:active {
+  scale: 0.96;
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chip[data-problem] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.chipProblem {
+  max-width: 220px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--danger);
+  font: var(--text-caption);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.menuMark {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:active {
+    scale: none;
+  }
+}

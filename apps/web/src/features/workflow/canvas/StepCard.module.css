@@ -1,0 +1,247 @@
+/* 240px is CARD_WIDTH in geometry.ts; arrows meet the card's sides there. */
+.card {
+  position: absolute;
+  width: 240px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-container);
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+  outline: none;
+  transition:
+    box-shadow var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    scale var(--duration-spring) var(--ease-spring);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.card[data-problem] {
+  border-color: var(--danger);
+}
+
+.card[data-target] {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent),
+    var(--shadow-raised);
+}
+
+.card[data-dragging] {
+  z-index: 2;
+  box-shadow: var(--shadow-lifted);
+  scale: 1.02;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 44px;
+  /* The output handle sits on the right edge of this row. */
+  padding: 0 24px 0 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card[data-dragging] .header {
+  cursor: grabbing;
+}
+
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.status {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 32px;
+  margin: 0 auto 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--size-secondary);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.statusName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .status:hover,
+  .delete:hover {
+    background: var(--fill);
+  }
+
+  .delete:hover {
+    color: var(--danger);
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 10px;
+}
+
+/* Offset by padding + border, as the inline text area is, so both line up with the header. */
+.name {
+  width: calc(100% + 14px);
+  margin: 0 0 0 -7px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--size-body);
+  font-weight: var(--weight-semibold);
+  transition: border-color var(--duration-fast) ease-out;
+}
+
+.name::placeholder,
+.instructions::placeholder {
+  color: var(--placeholder);
+}
+
+@media (hover: hover) {
+  .name:hover {
+    border-color: var(--control-line);
+  }
+}
+
+.name:focus {
+  border-color: var(--focus-ring);
+  outline: none;
+}
+
+.instructions {
+  min-height: 52px;
+  max-height: 240px;
+  overflow-y: auto;
+  color: var(--ink-2);
+  font-size: var(--size-secondary);
+  line-height: 1.45;
+}
+
+.locked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--muted);
+  font: var(--text-caption);
+}
+
+.problem {
+  margin: 4px 0 0;
+  color: var(--danger);
+  font: var(--text-caption);
+  text-wrap: pretty;
+}
+
+/* Where arrows arrive: drawn only, a press on it means nothing. */
+.inPort {
+  position: absolute;
+  top: 22px;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--faint);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  translate: 0 -50%;
+}
+
+/* A 44px target around a 12px dot on the card's right edge, level with the header. */
+.handle {
+  position: absolute;
+  top: 22px;
+  right: -22px;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: crosshair;
+  touch-action: none;
+  translate: 0 -50%;
+}
+
+.handle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  translate: -50% -50%;
+  transition: scale var(--duration-fast) var(--ease-spring);
+}
+
+@media (hover: hover) {
+  .handle:hover::before {
+    scale: 1.3;
+  }
+}
+
+.handle:focus-visible {
+  outline: none;
+}
+
+.handle:focus-visible::before {
+  box-shadow: var(--focus-halo);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .handle::before {
+    transition: none;
+  }
+
+  .card[data-dragging] {
+    scale: none;
+  }
+}

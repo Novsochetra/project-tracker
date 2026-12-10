@@ -25,7 +25,12 @@ import { inTransaction, notify, type ServiceContext, type UserContext } from './
 import { requireProject, requireStatus } from './lookups';
 import { toStatus } from './mappers';
 import { moveGroupToEnd } from './statusMoves';
-import { addStatusStep, afterStatusBecameDone, afterStatusDeleted } from './statusSteps';
+import {
+  addStatusStep,
+  afterStatusBecameDone,
+  afterStatusDeleted,
+  lockWorkflow,
+} from './statusSteps';
 
 type CreateStatusValues = z.output<typeof createStatusInput>;
 type UpdateStatusValues = z.output<typeof updateStatusInput>;
@@ -54,6 +59,8 @@ export async function createStatus(
 ): Promise<Status> {
   const status = await inTransaction(ctx, async (trx) => {
     const project = await requireProject(trx, ctx.scope, projectKey);
+    await lockWorkflow(trx, project.id);
+
     const statuses = await listStatusRows(trx, project.id);
     assertUniqueName(statuses, input.name);
     const row: StatusRow = {
@@ -85,15 +92,17 @@ export async function updateStatus(
     const current = await requireStatus(trx, ctx.scope, id);
     const changes = changedFields(current, input);
     if (isEmpty(changes)) return { status: current, changed: false };
+
+    const becomesDone = changes.category !== undefined && isDoneCategory(changes.category);
+    if (becomesDone) await lockWorkflow(trx, current.projectId);
+
     if (changes.name !== undefined) {
       assertUniqueName(await listStatusRows(trx, current.projectId), changes.name, id);
     }
 
     await updateStatusRow(trx, id, changes);
     const status = { ...current, ...changes };
-    if (changes.category && isDoneCategory(changes.category)) {
-      await afterStatusBecameDone(trx, status);
-    }
+    if (becomesDone) await afterStatusBecameDone(trx, status);
 
     await touchProject(ctx, trx, current.projectId);
 
@@ -143,8 +152,11 @@ export async function deleteStatus(
 ): Promise<void> {
   const status = await inTransaction(ctx, async (trx) => {
     const current = await requireStatus(trx, ctx.scope, id);
+    await lockWorkflow(trx, current.projectId);
+
     const statuses = await listStatusRows(trx, current.projectId);
     if (statuses.length <= 1) throw conflict('A project needs at least one status.');
+
     await moveGroupToEnd(trx, ctx.now, actor, {
       from: current,
       to: () => moveTarget(statuses, current, moveTo),

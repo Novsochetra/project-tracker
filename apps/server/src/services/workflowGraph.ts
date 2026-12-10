@@ -33,9 +33,14 @@ async function readWorkflow(db: Db, project: ProjectRow): Promise<Workflow> {
   };
 }
 
-export async function getWorkflow(ctx: UserContext, projectKey: string): Promise<Workflow> {
-  return readWorkflow(ctx.db, await requireProject(ctx.db, ctx.scope, projectKey));
-}
+// One snapshot, so the version names the steps and arrows read with it even while a save lands:
+// Postgres's default READ COMMITTED gives each statement its own; SQLite's transactions hold the
+// database's write lock (db/sqliteDialect.ts), so no save lands between the reads.
+export const getWorkflow = (ctx: UserContext, projectKey: string): Promise<Workflow> =>
+  ctx.db
+    .transaction()
+    .setIsolationLevel('repeatable read')
+    .execute(async (trx) => readWorkflow(trx, await requireProject(trx, ctx.scope, projectKey)));
 
 // Arrows go first and come back whole, so no arrow points at a step while it is replaced.
 async function applyPlan(db: Db, projectId: string, plan: SavePlan): Promise<void> {

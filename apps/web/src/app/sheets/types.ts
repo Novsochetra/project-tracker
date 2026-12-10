@@ -5,6 +5,7 @@ export type SheetRequest =
   | { type: 'capture' }
   | { type: 'statuses'; projectKey: string }
   | { type: 'labels'; projectKey: string }
+  | { type: 'workflow'; projectKey: string }
   | { type: 'connect' }
   | { type: 'account' }
   | { type: 'search' };

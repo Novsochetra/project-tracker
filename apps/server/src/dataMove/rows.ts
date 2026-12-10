@@ -6,7 +6,7 @@ export type TableRows = { [T in CopiedTableName]: Database[T][] };
 
 export type TableCounts = Record<CopiedTableName, number>;
 
-// Postgres takes at most 65,535 values a statement; 500 rows of the widest table (13 columns) stay
+// Postgres takes at most 65,535 values a statement; 500 rows of the widest tables (14 columns) stay
 // far below that and below SQLite's 32,766.
 const ROWS_PER_STATEMENT = 500;
 

@@ -30,8 +30,15 @@ const whenText = (condition: string): string => {
 const stepName = (graph: WorkflowGraph, stepId: string): string =>
   graph.steps.find((step) => step.id === stepId)?.name ?? stepId;
 
+// An arrow back to its own step does the action's write and leaves the ticket where it is.
+const landing = (graph: WorkflowGraph, arrow: WorkflowArrow): string => {
+  const name = stepName(graph, arrow.toStepId);
+
+  return arrow.toStepId === arrow.fromStepId ? `stays at ${name}` : name;
+};
+
 export const describeMove = (graph: WorkflowGraph, arrow: WorkflowArrow): string =>
-  `${actionWord(arrow.action)} → ${stepName(graph, arrow.toStepId)}${whenText(arrow.condition)}`;
+  `${actionWord(arrow.action)} → ${landing(graph, arrow)}${whenText(arrow.condition)}`;
 
 // "From there an agent can: submit → Need review (when the tests pass)."
 export function movesSentence(graph: WorkflowGraph, stepId: string): string {
@@ -46,7 +53,7 @@ function moveLine(graph: WorkflowGraph, arrow: WorkflowArrow, moves: readonly Wo
   const sameAction = moves.filter((move) => move.action === arrow.action).length;
   const to = sameAction > 1 ? ` with to: "${target}"` : '';
 
-  return `- ${WORKFLOW_ACTION_TOOLS[arrow.action]}${to} → ${target}${whenText(arrow.condition)}`;
+  return `- ${WORKFLOW_ACTION_TOOLS[arrow.action]}${to} → ${landing(graph, arrow)}${whenText(arrow.condition)}`;
 }
 
 // The Step block of what an agent reads of a ticket: where it is, what to do there and the moves

@@ -116,14 +116,18 @@ describe('validateWorkflow', () => {
     });
   });
 
-  it('refuses an arrow to a step that is not there, or back to its own step', () => {
+  it('refuses an arrow to a step that is not there', () => {
     expect(problem(withArrow({ toStepId: 'gone' }))).toEqual({
       message: "An arrow starts or ends at a step that isn't in the workflow.",
       arrowId: 'new',
     });
     expect(problem(withArrow({ fromStepId: 'gone' }))?.arrowId).toBe('new');
-    expect(problem(withArrow({ toStepId: 'todo' }))).toEqual({
-      message: "An arrow can't lead from To do back to itself.",
+  });
+
+  it('takes an arrow back to its own step, but not on a Done step', () => {
+    expect(problem(withArrow({ toStepId: 'todo' }))).toBeNull();
+    expect(problem(withArrow({ fromStepId: 'done', toStepId: 'done' }))).toEqual({
+      message: 'No arrow can lead into Done: only a person moves a ticket to Done.',
       arrowId: 'new',
     });
   });
