@@ -95,7 +95,18 @@ export type UpdateStatusInput = z.input<typeof updateStatusInput>;
 export const reorderStatusesInput = z.object({ ids: z.array(id).min(1) });
 export type ReorderStatusesInput = z.input<typeof reorderStatusesInput>;
 
-const labelName = z.string().trim().min(1).max(LABEL_NAME_MAX);
+export const LABEL_NAME_HIDDEN_CHARACTERS =
+  'A label name can’t hold line breaks, tabs or invisible characters.';
+// Names are printed into what agents read (a ticket's Labels line, "made the label …"), so a line
+// break could start an instruction there, and an invisible or decomposed letter could make a name
+// that looks like another label's. NFC first, so "é" typed either way is the same name.
+const labelName = z
+  .string()
+  .regex(/^[^\p{Cc}\p{Cf}]*$/u, LABEL_NAME_HIDDEN_CHARACTERS)
+  .normalize('NFC')
+  .trim()
+  .min(1)
+  .max(LABEL_NAME_MAX);
 const labelTemplate = z
   .string()
   .max(LABEL_TEMPLATE_MAX, 'A template can be up to 20,000 characters.');

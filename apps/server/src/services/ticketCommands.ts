@@ -13,7 +13,7 @@ import { isUniqueViolation } from '../db/errors';
 import type { Db, ProjectRow, TicketRow } from '../db/schema';
 import { insertActivity } from '../repositories/activities';
 import { storageKeysOfTicket } from '../repositories/attachments';
-import { takeTicketNumber, updateProjectRow } from '../repositories/projects';
+import { lockProjectRow, takeTicketNumber, updateProjectRow } from '../repositories/projects';
 import { listStatusRows } from '../repositories/statuses';
 import { setTicketLabels } from '../repositories/ticketLabels';
 import {
@@ -234,6 +234,9 @@ export async function updateTicket(ctx: UserContext, update: TicketUpdate): Prom
 export async function deleteTicket(ctx: UserContext, key: string): Promise<void> {
   const removed = await inTransaction(ctx, async (trx) => {
     const ref = await requireTicket(trx, ctx.scope, key);
+    // Project before ticket, the order an edit that makes labels takes them, so the two can't
+    // deadlock on Postgres.
+    await lockProjectRow(trx, ref.project.id);
     const files = await storageKeysOfTicket(trx, ref.ticket.id);
     await deleteTicketRow(trx, ref.ticket.id);
     await updateProjectRow(trx, ref.project.id, { updatedAt: ctx.now() });
