@@ -120,6 +120,7 @@ describe('labels on a new ticket', () => {
     instructions: '',
     position,
     createdAt: 1,
+    createdByAgent: '',
   });
   const labels = [label('bug', '## Steps to reproduce\n', 0), label('ui', '', 1)];
 

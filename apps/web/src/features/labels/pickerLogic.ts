@@ -1,13 +1,12 @@
 import {
   findLabelByName,
   LABEL_NAME_MAX,
+  newLabelColor,
   sortLabels,
-  STATUS_COLORS,
   TICKET_LABELS_MAX,
   type CreateLabelInput,
   type Label,
 } from '@tracker/shared';
-import { firstUnusedColor } from '../statuses/statusForm';
 
 export const LIMIT_MESSAGE = `A ticket can have up to ${TICKET_LABELS_MAX} labels.`;
 
@@ -37,11 +36,9 @@ export function enterChoice(labels: readonly Label[], query: string): EnterChoic
   return name ? { kind: 'create', name } : null;
 }
 
-// Gray counts as taken: a label made in passing has no one to pick its color, and a gray chip
-// would read as no color at all.
 export const newLabelInput = (labels: readonly Label[], name: string): CreateLabelInput => ({
   name,
-  color: firstUnusedColor([{ color: STATUS_COLORS[0] }, ...labels]),
+  color: newLabelColor(labels),
 });
 
 export const canAdd = (value: readonly string[], id: string): boolean =>

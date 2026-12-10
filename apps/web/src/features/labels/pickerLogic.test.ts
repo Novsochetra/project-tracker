@@ -18,6 +18,7 @@ const label = (id: string, name: string, position: number, color = '#B42318'): L
   instructions: '',
   position,
   createdAt: 1,
+  createdByAgent: '',
 });
 
 const LABELS = [label('l-ui', 'UI', 1), label('l-bug', 'Bug', 0), label('l-rel', 'v1.4', 2)];

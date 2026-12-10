@@ -1,9 +1,10 @@
+import { sameColor } from '@tracker/shared';
 import { Check } from 'lucide-react';
 import { useId } from 'react';
 import { markColor, useAppearance } from '../../appearance';
 import { Icon } from '../../components';
 import styles from './StatusEditor.module.css';
-import { colorChoices, colorName, sameColor } from './statusForm';
+import { colorChoices, colorName } from './statusForm';
 
 export interface ColorSwatchesProps {
   value: string;

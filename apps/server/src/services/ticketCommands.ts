@@ -40,7 +40,7 @@ import {
 } from './stepPlacement';
 import { ticketOut } from './ticketOut';
 import { fieldChanges, mergeChanges } from './ticketChanges';
-import { chosenLabels, labelChange } from './ticketLabelChanges';
+import { labelChange, newTicketLabels } from './ticketLabelChanges';
 import { activityRow, enterStatus, writeTicket } from './ticketWrites';
 
 type CreateTicketValues = z.output<typeof createTicketInput>;
@@ -69,10 +69,11 @@ async function insertNewTicket(trx: Db, ctx: UserContext, request: NewTicket): P
   const statuses = await listStatusRows(trx, project.id);
   const status = input.statusId ? requireStatusIn(statuses, input.statusId) : statuses[0];
   if (!status) throw new Error(`Project ${project.key} has no statuses.`);
-  const labelIds = (await chosenLabels(trx, project.id, input.labelIds)).map((label) => label.id);
+  const pick = { projectId: project.id, actor, ...input };
+  const { labelIds, entries } = await newTicketLabels(trx, ctx, pick);
   const placement = await enterStatus(trx, actor, status);
   const num = await takeTicketNumber(trx, project.id);
-  const at = ctx.now();
+  const at = ctx.now(1 + entries.length);
   const row: TicketRow = {
     id: randomUUID(),
     projectId: project.id,
@@ -91,6 +92,10 @@ async function insertNewTicket(trx: Db, ctx: UserContext, request: NewTicket): P
   await insertTicket(trx, row);
   const created = { ticketId: row.id, actor, type: 'event' as const, at };
   await insertActivity(trx, activityRow({ ...created, text: 'created the ticket' }));
+  for (const [index, entry] of entries.entries()) {
+    await insertActivity(trx, activityRow({ ...created, ...entry, at: at + index + 1 }));
+  }
+
   const target = { ticketId: row.id, activityId: null, uploader: uploaderOf(ctx) };
   await attachUploads(trx, input.attachmentIds, target);
   await setTicketLabels(trx, row.id, labelIds, at);
@@ -179,14 +184,14 @@ export async function updateTicket(ctx: UserContext, update: TicketUpdate): Prom
   const outcome = await inTransaction(ctx, async (trx): Promise<Outcome> => {
     const scope = await requireTicketScope(trx, ctx.scope, key);
     const match = expectedMatch(scope.ticket, input, expected);
-    const labels = await labelChange(trx, scope.ticket, input.labelIds);
+    const labels = await labelChange(trx, ctx, { ticket: scope.ticket, actor, ...input });
     const fields = fieldChanges(scope.ticket, input, new Date());
     const replaced = replacedText(actor, scope.ticket, fields.changes);
     const plan = mergeChanges([
       await placeChange(trx, actor, scope, input),
       fields,
       { changes: {}, entries: replaced.events },
-      { changes: {}, entries: labels ? [labels.entry] : [] },
+      { changes: {}, entries: labels?.entries ?? [] },
     ]);
     if (isEmpty(plan.changes) && !labels) {
       return { ticket: await ticketOut(trx, scope.ticket, scope.project.key), changed: false };
