@@ -6,6 +6,7 @@ import type {
   Attachment,
   CheckInviteInput,
   CheckResetLinkInput,
+  ClaimTicketInput,
   CreateApiTokenInput,
   CreatedApiToken,
   CreatedInvite,
@@ -178,8 +179,11 @@ export class TrackerClient extends WorkflowClient {
       allowEmpty: true,
     });
 
-  claimTicket = (ticketKey: string) =>
-    this.http.request<TicketDetail>('POST', `/api/tickets/${segment(ticketKey)}/claim`);
+  // `to`: the step to go to, when several claim arrows leave the ticket's step.
+  claimTicket = (ticketKey: string, input?: ClaimTicketInput) =>
+    this.http.request<TicketDetail>('POST', `/api/tickets/${segment(ticketKey)}/claim`, {
+      body: input,
+    });
 
   submitForReview = (ticketKey: string, input: SubmitWorkInput) =>
     this.http.request<TicketDetail>('POST', `/api/tickets/${segment(ticketKey)}/submit`, {

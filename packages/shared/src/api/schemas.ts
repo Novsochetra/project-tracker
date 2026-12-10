@@ -42,6 +42,12 @@ const dueDate = z.union([
     .refine(isRealDay, 'Use a real date like 2026-10-09'),
 ]);
 const id = z.string().min(1).max(64);
+const stepName = z
+  .string()
+  .trim()
+  .max(WORKFLOW_STEP_NAME_MAX, `A step's name can be up to ${WORKFLOW_STEP_NAME_MAX} characters.`);
+// The step to go to, when several arrows of the call's action leave the ticket's step.
+const toStep = stepName.optional();
 const attachmentIds = (owner: AttachmentOwner) =>
   z.array(id).max(MAX_NEW_ATTACHMENTS, tooManyFilesMessage(owner));
 
@@ -155,6 +161,8 @@ export const updateTicketInput = z.object({
   title: z.string().max(TICKET_TITLE_MAX).optional(),
   description: z.string().max(TICKET_DESCRIPTION_MAX).optional(),
   statusId: id.optional(),
+  // The workflow step to put the ticket at; its status goes with it.
+  stepId: id.optional(),
   reopen,
   priority: z.enum(PRIORITIES).optional(),
   assignee: z.string().trim().max(TICKET_ASSIGNEE_MAX).optional(),
@@ -179,6 +187,7 @@ export const updateTicketRequest = updateTicketInput.extend({
 
 export const moveTicketInput = z.object({
   statusId: id,
+  stepId: id.optional(),
   beforeId: id.nullable().optional(),
   afterId: id.nullable().optional(),
   reopen,
@@ -216,6 +225,7 @@ export const submitWorkInput = z.object({
   files: z.string().max(REPORT_TEXT_MAX).default(''),
   output: z.string().max(REPORT_TEXT_MAX).default(''),
   next: z.string().max(REPORT_TEXT_MAX).default(''),
+  to: toStep,
 });
 export type SubmitWorkInput = z.input<typeof submitWorkInput>;
 
@@ -223,8 +233,12 @@ export const reviewInput = z.object({
   verdict: z.enum(REVIEW_VERDICTS),
   rating: z.number().int().min(1).max(5),
   summary: z.string().trim().min(1).max(REPORT_TEXT_MAX),
+  to: toStep,
 });
 export type ReviewInput = z.input<typeof reviewInput>;
+
+export const claimTicketInput = z.object({ to: toStep });
+export type ClaimTicketInput = z.input<typeof claimTicketInput>;
 
 // A canvas drag lands between pixels; the database keeps whole ones.
 const coordinate = z
@@ -237,13 +251,7 @@ const coordinate = z
 const workflowStepInput = z.object({
   id,
   statusId: id,
-  name: z
-    .string()
-    .trim()
-    .max(
-      WORKFLOW_STEP_NAME_MAX,
-      `A step's name can be up to ${WORKFLOW_STEP_NAME_MAX} characters.`,
-    ),
+  name: stepName,
   instructions: z
     .string()
     .trim()

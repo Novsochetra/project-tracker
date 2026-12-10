@@ -1,4 +1,5 @@
-import type { Workflow, WorkflowInput } from '@tracker/shared';
+import type { TrackerClient } from '@tracker/client';
+import type { Workflow, WorkflowAction, WorkflowInput, WorkflowStep } from '@tracker/shared';
 import type { Db } from '../../src/db/schema';
 
 // The graph as the app sends it back to be saved.
@@ -37,7 +38,46 @@ export const DEFAULT_ARROWS = [
   'Need review -request_changes-> To do',
 ];
 
-// No route puts a ticket at a step yet, so a test does it in the database.
+export interface GraphSketch {
+  // Step name → the name of its status.
+  steps: Record<string, string>;
+  // [from step, action, to step, condition]
+  arrows: [string, WorkflowAction, string, string?][];
+}
+
+// Saves a graph drawn by step names over the project's statuses, as a person would on the canvas.
+export async function drawWorkflow(
+  client: TrackerClient,
+  projectKey: string,
+  sketch: GraphSketch,
+): Promise<Workflow> {
+  const { statuses } = await client.getProject(projectKey);
+  const statusId = (name: string) => statuses.find((status) => status.name === name)!.id;
+  const { version } = await client.getWorkflow(projectKey);
+  const steps = Object.entries(sketch.steps).map(([name, status], index) => ({
+    id: `draft-${index}`,
+    statusId: statusId(status),
+    name,
+    instructions: '',
+    x: index * 100,
+    y: 0,
+  }));
+  const idOf = (name: string) => steps.find((step) => step.name === name)!.id;
+  const arrows = sketch.arrows.map(([from, action, to, condition = ''], index) => ({
+    id: `draft-arrow-${index}`,
+    fromStepId: idOf(from),
+    toStepId: idOf(to),
+    action,
+    condition,
+  }));
+
+  return client.saveWorkflow(projectKey, { version, steps, arrows });
+}
+
+export const stepNamed = (workflow: Workflow, name: string): WorkflowStep =>
+  workflow.steps.find((step) => step.name === name)!;
+
+// No route put a ticket at a step before moves took a stepId, so a test may do it in the database.
 export async function putTicketAtStep(db: Db, ticketId: string, stepId: string): Promise<void> {
   await db.updateTable('tickets').set({ stepId }).where('id', '=', ticketId).execute();
 }

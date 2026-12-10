@@ -1,62 +1,12 @@
 import type { TrackerClient } from '@tracker/client';
 import type { Actor, ProjectDetail } from '@tracker/shared';
-import type { KyselyPlugin, QueryId } from 'kysely';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app';
-import type { Db, TicketRow } from '../../src/db/schema';
 import { agent, statusOf } from '../helpers/fixtures';
+import { racing, type PersonWrite } from '../helpers/racing';
 import { clientFor, DIALECTS, useTestServer } from '../helpers/server';
 
-type PersonWrite = Partial<Pick<TicketRow, 'statusId' | 'title' | 'description'>>;
-
 type Write = (claude: TrackerClient) => Promise<unknown>;
-
-// On Postgres (READ COMMITTED) the person's commit can land between an agent's read of the ticket
-// and its write. SQLite and PGlite run one transaction at a time, so this runs the person's write
-// inside the agent's transaction, just after its first read of the statuses.
-function racing(db: Db, ticketId: string, personWrite: PersonWrite): Db {
-  const transaction = () => ({
-    execute: <T>(work: (trx: Db) => Promise<T>) =>
-      db.transaction().execute((trx) => {
-        const reads = new Set<QueryId>();
-        let landed = false;
-        const plugin: KyselyPlugin = {
-          transformQuery({ node, queryId }) {
-            if (node.kind === 'SelectQueryNode' && JSON.stringify(node).includes('"statuses"')) {
-              reads.add(queryId);
-            }
-
-            return node;
-          },
-
-          async transformResult({ queryId, result }) {
-            if (!landed && reads.has(queryId)) {
-              landed = true;
-              await trx
-                .updateTable('tickets')
-                .set(personWrite)
-                .where('id', '=', ticketId)
-                .execute();
-            }
-
-            return result;
-          },
-        };
-
-        return work(trx.withPlugin(plugin));
-      }),
-  });
-
-  // Bound to the real Kysely, whose methods read its private fields.
-  return new Proxy(db, {
-    get(target, name) {
-      if (name === 'transaction') return transaction;
-      const value = Reflect.get(target, name, target) as unknown;
-
-      return typeof value === 'function' ? (value as () => unknown).bind(target) : value;
-    },
-  });
-}
 
 // PT-276 review: an agent's move out of a status, its submit or its text edit wrote over a person's
 // move to Done or text save that landed after the agent read the ticket, since only claims made

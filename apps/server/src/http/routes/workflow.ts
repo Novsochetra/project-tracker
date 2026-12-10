@@ -1,4 +1,4 @@
-import { reviewInput, submitWorkInput } from '@tracker/shared';
+import { claimTicketInput, reviewInput, submitWorkInput } from '@tracker/shared';
 import { Hono } from 'hono';
 import type { ServiceContext } from '../../services/context';
 import { claimNext, claimTicket, reviewTicket, submitWork } from '../../services/workflow';
@@ -17,12 +17,14 @@ export const workflowRoutes = (ctx: ServiceContext) =>
 
       return detail ? context.json(detail) : context.body(null, 204);
     })
-    .post('/tickets/:key/claim', async (context) =>
+    // The body is optional: a claim without one sends no Content-Type, and is read as {}.
+    .post('/tickets/:key/claim', jsonBody(claimTicketInput), async (context) =>
       context.json(
         await claimTicket(
           userContext(ctx, context),
           context.get('actor'),
           context.req.param('key'),
+          context.req.valid('json'),
         ),
       ),
     )

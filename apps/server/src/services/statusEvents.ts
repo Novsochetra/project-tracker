@@ -11,3 +11,5 @@ export const statusChangedText = (statusName: string): string => `changed status
 
 export const workflowMoveText = (verb: WorkflowVerb, statusName: string): string =>
   `${verb} and moved it to ${statusName}`;
+
+export const stepChangedText = (stepName: string): string => `changed step to ${stepName}`;
