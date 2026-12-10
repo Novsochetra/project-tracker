@@ -1,0 +1,170 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 2px;
+}
+
+.help,
+.hint {
+  margin: 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--size-secondary);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.hint {
+  margin-top: calc(var(--space-2) - var(--space-4));
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowTitle,
+.nextLabel {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--size-input);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowCaption {
+  color: var(--muted);
+  font-size: var(--size-secondary);
+}
+
+.alert {
+  flex: none;
+  color: var(--danger);
+}
+
+.chevron {
+  flex: none;
+  color: var(--faint);
+}
+
+.addRow {
+  color: var(--accent-text);
+  font-size: var(--size-input);
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  padding: 0 var(--row-pad, 14px);
+}
+
+.fieldLabel {
+  flex: none;
+  color: var(--ink);
+  font-size: var(--size-input);
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--size-input);
+  text-align: right;
+}
+
+.nameInput::placeholder,
+.instructionsInput::placeholder,
+.whenInput::placeholder {
+  color: var(--placeholder);
+}
+
+.instructions {
+  padding: 12px var(--row-pad, 14px);
+}
+
+.instructionsInput {
+  min-height: 96px;
+  max-height: 40vh;
+  overflow-y: auto;
+  color: var(--ink);
+  font-size: var(--size-input);
+  line-height: 1.45;
+}
+
+.instructionsInput:focus-visible,
+.whenInput:focus-visible {
+  outline: none;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionTitle {
+  margin: 0 var(--space-4);
+  color: var(--muted);
+  font: var(--text-caption);
+  font-size: var(--size-secondary);
+}
+
+.nextRow {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--row-height);
+  padding: 8px 16px 6px;
+  background: var(--surface);
+}
+
+.whenInput {
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--size-input);
+}
+
+.rowProblem,
+.problem {
+  color: var(--danger);
+  font-size: var(--size-secondary);
+  line-height: 1.4;
+}
+
+.problem {
+  margin: 0 var(--space-4);
+}
+
+.locked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--size-secondary);
+}
+
+button.deleteStep {
+  align-self: center;
+}

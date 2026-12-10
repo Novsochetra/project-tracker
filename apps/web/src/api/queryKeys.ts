@@ -9,6 +9,8 @@ export const queryKeys = {
   ready: () => ['ready'] as const,
   project: (projectKey: string) => ['project', canonical(projectKey)] as const,
   board: (projectKey: string) => ['project', canonical(projectKey), 'board'] as const,
+  // Under the project, so its change event and every project refresh read the workflow again.
+  workflow: (projectKey: string) => ['project', canonical(projectKey), 'workflow'] as const,
   ticket: (ticketKey: string) => ['ticket', canonical(ticketKey)] as const,
   ticketQuestions: (ticketKey: string) => ['ticket', canonical(ticketKey), 'questions'] as const,
   people: () => ['people'] as const,

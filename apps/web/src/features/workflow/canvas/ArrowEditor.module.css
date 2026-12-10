@@ -1,0 +1,123 @@
+/* A menu over the canvas (FloatingPanel's look): 248px is ARROW_EDITOR_SIZE's width. */
+.editor {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 248px;
+  padding: var(--menu-padding);
+  border: 0.5px solid var(--menu-line);
+  border-radius: var(--radius-menu);
+  background: var(--menu-bg);
+  box-shadow: var(--shadow-menu);
+  transform-origin: top center;
+  animation: editor-in var(--duration-menu-in) var(--ease-spring) backwards;
+}
+
+@keyframes editor-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+  }
+}
+
+.title {
+  margin: 0;
+  padding: 8px 10px 4px;
+  overflow: hidden;
+  color: var(--muted);
+  font: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.condition {
+  height: 36px;
+  margin: 2px 4px 6px;
+  padding: 0 10px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--size-secondary);
+}
+
+.condition::placeholder {
+  color: var(--placeholder);
+}
+
+.condition:focus {
+  border-color: var(--focus-ring);
+  outline: none;
+  box-shadow: var(--focus-halo);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+}
+
+.option,
+.remove {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--size-secondary);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--duration-press) ease-out;
+}
+
+.option:focus-visible,
+.remove:focus-visible {
+  outline: none;
+  background: var(--menu-highlight);
+}
+
+.option:active,
+.remove:active {
+  background: var(--menu-pressed);
+}
+
+@media (hover: hover) {
+  .option:hover:not(:active),
+  .remove:hover:not(:active) {
+    background: var(--menu-highlight);
+  }
+}
+
+.check {
+  margin-left: auto;
+  color: var(--accent-text);
+}
+
+.remove {
+  margin-top: 2px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor {
+    animation-name: editor-fade;
+    animation-timing-function: ease-out;
+  }
+}
+
+@keyframes editor-fade {
+  from {
+    opacity: 0;
+  }
+}
