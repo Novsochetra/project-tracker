@@ -40,6 +40,12 @@ const pathOf = (call: Call) => call.url.slice(BASE.length);
 const headersOf = (call: Call) => new Headers(call.init.headers);
 const jsonBody = (call: Call): unknown => JSON.parse(call.init.body as string);
 
+const WORKFLOW = {
+  version: 2,
+  steps: [{ id: 's1', statusId: 'todo', name: 'To do', instructions: '', x: 0, y: 0 }],
+  arrows: [],
+};
+
 const routes: Route[] = [
   {
     name: 'getPushKey',
@@ -347,6 +353,19 @@ const routes: Route[] = [
     method: 'POST',
     path: '/api/questions/q-1/cancel',
     call: (client) => client.cancelQuestion('q-1'),
+  },
+  {
+    name: 'getWorkflow',
+    method: 'GET',
+    path: '/api/projects/MOB/workflow',
+    call: (client) => client.getWorkflow('MOB'),
+  },
+  {
+    name: 'saveWorkflow',
+    method: 'PUT',
+    path: '/api/projects/MOB/workflow',
+    body: WORKFLOW,
+    call: (client) => client.saveWorkflow('MOB', WORKFLOW),
   },
 ];
 

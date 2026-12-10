@@ -123,3 +123,13 @@ export const findStepByName = <T extends Pick<WorkflowStep, 'name'>>(
 
   return steps.find((step) => step.name.trim().toLowerCase() === wanted);
 };
+
+// Step names are unique in a project, but a status may share its name with a step of another
+// status: the new step then takes the first free "Name 2", "Name 3"…
+export function uniqueStepName(steps: readonly Pick<WorkflowStep, 'name'>[], name: string): string {
+  const base = name.trim();
+  let candidate = base;
+  for (let count = 2; findStepByName(steps, candidate); count += 1) candidate = `${base} ${count}`;
+
+  return candidate;
+}

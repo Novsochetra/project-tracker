@@ -10,6 +10,8 @@ const TABLES_IN_DELETE_ORDER = [
   'attachments',
   'ticketLabels',
   'labels',
+  'workflowArrows',
+  'workflowSteps',
   'activities',
   'tickets',
   'statuses',

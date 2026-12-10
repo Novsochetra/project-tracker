@@ -23,6 +23,11 @@ export const personPushes = refuseAgents('Only a person turns on notifications.'
 // what later agents are told.
 export const personEditsProjects = refuseAgents('Only a person changes or deletes a project.');
 
+// A step's instructions go into every ticket an agent reads, and the arrows decide where agents may
+// take a ticket, so an agent, or a prompt hidden in a ticket, could rewrite what later agents are
+// told or draw itself a way around review.
+export const personEditsWorkflow = refuseAgents("Only a person changes a project's workflow.");
+
 // The order is how the person's own sidebar and Projects screen read; agents list projects as they are.
 export const personOrdersProjects = refuseAgents('Only a person reorders projects.');
 

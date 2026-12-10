@@ -92,6 +92,13 @@ async function saveChanges(db: Db, write: TicketWrite, changes: TicketChanges): 
     : staleEdit();
 }
 
+// A ticket that changes status lands at the new status's first step, unless the write names one.
+function withStepReset(ticket: TicketRow, changes: TicketChanges = {}): TicketChanges {
+  const moves = changes.statusId !== undefined && changes.statusId !== ticket.statusId;
+
+  return moves && changes.stepId === undefined ? { ...changes, stepId: null } : changes;
+}
+
 export interface WrittenTicket {
   ticket: TicketRow;
   activities: ActivityRow[];
@@ -104,7 +111,7 @@ export async function writeTicket(
 ): Promise<WrittenTicket> {
   const entries = write.entries ?? [];
   const at = clock(entries.length);
-  const changes = { ...write.changes, updatedAt: at };
+  const changes = { ...withStepReset(write.ticket, write.changes), updatedAt: at };
   await saveChanges(db, write, changes);
   const activities = entries.map((entry, index) =>
     activityRow({ ...entry, ticketId: write.ticket.id, actor: write.actor, at: at + index }),

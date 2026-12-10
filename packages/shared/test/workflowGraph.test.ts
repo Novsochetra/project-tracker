@@ -6,6 +6,7 @@ import {
   defaultWorkflow,
   findStepByName,
   nextStepPlace,
+  uniqueStepName,
 } from '../src/logic/workflowGraph';
 import { validateWorkflow } from '../src/logic/workflowValidation';
 import { ARROWS, STATUSES, STEPS, arrow, status, step } from './workflowFixtures';
@@ -145,5 +146,15 @@ describe('findStepByName', () => {
   it('matches trimmed and in any case', () => {
     expect(findStepByName(STEPS, '  write TESTS ')?.id).toBe('tests');
     expect(findStepByName(STEPS, 'Ship')).toBeUndefined();
+  });
+});
+
+describe('uniqueStepName', () => {
+  it('keeps a free name and numbers a taken one', () => {
+    expect(uniqueStepName(STEPS, ' Blocked ')).toBe('Blocked');
+    expect(uniqueStepName(STEPS, 'implement')).toBe('implement 2');
+    expect(uniqueStepName([...STEPS, step('x', 'todo', 9, 'Implement 2')], 'Implement')).toBe(
+      'Implement 3',
+    );
   });
 });

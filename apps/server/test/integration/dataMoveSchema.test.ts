@@ -22,7 +22,7 @@ describe.each(DIALECTS)('the tables the data move copies (%s)', (dialect) => {
       );
       for (const table of COPIED_TABLES) {
         expect(referencedTables(schema[snakeCase(table.name)]!.foreignKeys)).toEqual(
-          [...table.references].sort(),
+          table.references.map(snakeCase).sort(),
         );
       }
     } finally {

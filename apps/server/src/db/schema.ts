@@ -10,6 +10,7 @@ import type { AuthTables } from './authTables';
 import type { LabelTables } from './labelTables';
 import type { PushTables } from './pushTables';
 import type { QuestionTables } from './questionTables';
+import type { WorkflowTables } from './workflowTables';
 
 export interface ProjectRow {
   id: string;
@@ -28,6 +29,8 @@ export interface ProjectRow {
   // The person's order of their projects (PT-260); ties, such as every project before it, go by
   // created_at.
   position: number;
+  // Raised by every save of the workflow, so two saves can't overwrite each other (0041).
+  workflowVersion: number;
 }
 
 export interface StatusRow {
@@ -54,6 +57,9 @@ export interface TicketRow {
   createdAt: number;
   updatedAt: number;
   clientId: string | null;
+  // The workflow step it is at; null for the first step of its status (0041). No foreign key, so
+  // the code clears it when the step goes.
+  stepId: string | null;
 }
 
 export interface ActivityRow {
@@ -89,7 +95,8 @@ export interface AttachmentRow {
   uploadedByTokenId: string | null;
 }
 
-export interface Database extends AuthTables, LabelTables, PushTables, QuestionTables {
+export interface Database
+  extends AuthTables, LabelTables, PushTables, QuestionTables, WorkflowTables {
   projects: ProjectRow;
   statuses: StatusRow;
   tickets: TicketRow;

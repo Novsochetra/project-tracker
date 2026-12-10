@@ -87,6 +87,7 @@ async function insertNewTicket(trx: Db, ctx: UserContext, request: NewTicket): P
     createdAt: at,
     updatedAt: at,
     clientId: input.clientId ?? null,
+    stepId: null,
   };
   await insertTicket(trx, row);
   const created = { ticketId: row.id, actor, type: 'event' as const, at };
