@@ -78,6 +78,9 @@ test.describe('workflow', () => {
     await expect(ticketRow(page, 'MOB-1')).toBeVisible();
 
     const sheet = await openWorkflow(page, false);
+    const first = sheet.getByRole('group', { name: 'Step To do' });
+    await resting(async () => (await first.boundingBox())?.x ?? Number.NaN);
+    await shot(page, 'workflow-open-default');
     await sheet.getByRole('button', { name: 'Add step' }).click();
     await page
       .getByRole('listbox', { name: 'Status of the new step' })
@@ -85,6 +88,10 @@ test.describe('workflow', () => {
       .click();
     const name = sheet.getByRole('textbox', { name: 'Step name' }).last();
     await expect(name).toBeFocused();
+    // The new card is off to the right: the canvas pans to it rather than scrolling.
+    const canvas = sheet.getByRole('group', { name: 'Workflow canvas' });
+    await expect(name).toBeInViewport();
+    expect(await canvas.evaluate((element) => element.scrollLeft + element.scrollTop)).toBe(0);
     await name.fill('Write tests');
     await sheet.getByRole('button', { name: 'Fit' }).click();
 
@@ -109,9 +116,16 @@ test.describe('workflow', () => {
     await expect(sheet).toBeHidden();
     await page.reload();
     const again = await openWorkflow(page, false);
-    await expect(again.getByRole('group', { name: 'Step Write tests' })).toBeVisible();
+    const opened = again.getByRole('group', { name: 'Step To do' });
+    await expect(opened).toBeVisible();
+    await resting(async () => (await opened.boundingBox())?.x ?? Number.NaN);
+    await shot(page, 'workflow-open-six');
+    await again.getByRole('button', { name: 'Fit' }).click();
+    await resting(async () => (await opened.boundingBox())?.x ?? Number.NaN);
+    await expect(again.getByRole('group', { name: 'Step Write tests' })).toBeInViewport();
     await expect(
       again.getByRole('button', { name: /^Submit · when the tests pass/ }),
-    ).toBeVisible();
+    ).toBeInViewport();
+    await shot(page, 'workflow-fit-six');
   });
 });
