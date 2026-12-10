@@ -11,6 +11,7 @@ import { arrowNames } from '../helpers/workflow';
 
 const WORKFLOW = '0041_workflow';
 const BEFORE = Object.fromEntries(Object.entries(MIGRATIONS).filter(([name]) => name < WORKFLOW));
+const LAST_BEFORE = Object.keys(BEFORE).sort().at(-1) ?? '';
 
 const STATUSES = [
   ['todo', 'To do'],
@@ -105,7 +106,8 @@ describe.each(DIALECTS)('migration 0041 on a tracker in use (%s)', (dialect) => 
     try {
       await oldTracker(db);
       await migrateToLatest(db);
-      await createMigrator(db).migrateDown();
+      const rollback = await createMigrator(db).migrateTo(LAST_BEFORE);
+      expect(rollback.error).toBeUndefined();
       const tables = await db.introspection.getTables();
       expect(tables.map((table) => table.name)).not.toContain('workflow_steps');
 
