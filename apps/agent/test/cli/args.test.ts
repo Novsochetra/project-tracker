@@ -4,6 +4,7 @@ import { addComment } from '../../src/tools/addComment';
 import { attachFile } from '../../src/tools/attachFile';
 import { claimNextTicket } from '../../src/tools/claimNextTicket';
 import { claimTicket } from '../../src/tools/claimTicket';
+import { createLabel } from '../../src/tools/createLabel';
 import { createTicket } from '../../src/tools/createTicket';
 import { getTicket } from '../../src/tools/getTicket';
 import { listProjects } from '../../src/tools/listProjects';
@@ -165,6 +166,41 @@ describe('prepareCommand', () => {
     });
   });
 
+  it('--create-labels makes the labels the project lacks, on create and update only', () => {
+    const argv = ['create', 'MOB', '--title', 'Ship', '--label', 'v1.4', '--create-labels'];
+    expect(prepare(...argv).input).toEqual({
+      project: 'MOB',
+      title: 'Ship',
+      labels: ['v1.4'],
+      create_missing_labels: true,
+    });
+    expect(prepare('update', 'MOB-3', '--label', 'v1.4', '--create-labels').input).toEqual({
+      ticket: 'MOB-3',
+      labels: ['v1.4'],
+      create_missing_labels: true,
+    });
+    expect(usageError(['tickets', 'MOB', '--create-labels']).message).toBe(
+      '"tickets" has no --create-labels option.',
+    );
+  });
+
+  it('label create <PROJECT> <NAME…> makes a label by its name', () => {
+    expect(prepare('label', 'create', 'mob', 'Release', 'v1.4')).toEqual({
+      tool: createLabel,
+      input: { project: 'MOB', name: 'Release v1.4' },
+    });
+    const usage = 'label create <PROJECT> <NAME…>';
+    expect(usageError(['label'])).toMatchObject({ message: 'Missing "label create".', usage });
+    expect(usageError(['label', 'delete', 'MOB', 'v1.4'])).toMatchObject({
+      message: 'Unknown "label" command "delete". Use "label create".',
+      usage,
+    });
+    expect(usageError(['label', 'create', 'MOB']).message).toBe('Missing <NAME>.');
+    expect(usageError(['label', 'create', 'MOB', 'x', '--description', 'y']).message).toBe(
+      '"label" has no --description option.',
+    );
+  });
+
   it('move <KEY> <STATUS NAME…> joins the words of the status', () => {
     expect(prepare('move', 'MOB-3', 'Need', 'review')).toEqual({
       tool: moveTicket,
@@ -288,5 +324,5 @@ describe('usage errors', () => {
 });
 
 function createUsage(): string {
-  return 'create <PROJECT> --title T [--description D] [--priority high|medium|low] [--status NAME] [--label "A, B"]';
+  return 'create <PROJECT> --title T [--description D] [--priority high|medium|low] [--status NAME] [--label "A, B"] [--create-labels]';
 }

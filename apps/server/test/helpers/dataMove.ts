@@ -82,6 +82,12 @@ async function laterColumns(db: Db, migration: string) {
     await sql`insert into ticket_labels (id, ticket_id, label_id, created_at)
       values ('tl1', 't1', 'l-bug', 1100)`.execute(raw);
   }
+
+  if (migration >= '0042') {
+    await sql`insert into labels (id, project_id, name, color, template, instructions, position,
+      created_at, created_by_agent) values ('l-v14', 'p1', 'v1.4', '#C26A06', '', '', -1, 1200,
+      'Claude')`.execute(raw);
+  }
 }
 
 // A local tracker as it is on disk: a SQLite file at `migration` (the user's runs on

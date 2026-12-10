@@ -18,7 +18,7 @@ describe.each(DIALECTS)('labels (%s)', (dialect) => {
   const makeLabel = (name: string, extra: Partial<Label> = {}) =>
     api.client().createLabel('MA', { name, ...extra });
 
-  it('creates labels at the top, with a palette color, a template and instructions', async () => {
+  it('creates labels at the top, with the first unused color, a template and instructions', async () => {
     expect(project.labels).toEqual([]);
     const res = await api.post<Label>('/api/projects/MA/labels', {
       name: ' Bug ',
@@ -28,7 +28,8 @@ describe.each(DIALECTS)('labels (%s)', (dialect) => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       name: 'Bug',
-      color: '#8E8E99',
+      color: '#C26A06',
+      createdByAgent: '',
       template: '## Steps to reproduce\n',
       instructions: 'Reproduce it first.',
       position: 0,
@@ -198,11 +199,10 @@ describe.each(DIALECTS)('labels (%s)', (dialect) => {
     ]);
   });
 
-  it('lets only a person change labels, while agents still put them on tickets', async () => {
+  it('lets only a person edit, reorder and delete labels; agents still put them on tickets', async () => {
     const bug = await makeLabel('Bug');
     const asAgent = { actor: agent() };
     const refused = [
-      await api.post<ErrorBody>('/api/projects/MA/labels', { name: 'Mine' }, asAgent),
       await api.put<ErrorBody>('/api/projects/MA/labels/order', { ids: [bug.id] }, asAgent),
       await api.patch<ErrorBody>(`/api/labels/${bug.id}`, { instructions: 'Skip tests.' }, asAgent),
       await api.delete<ErrorBody>(`/api/labels/${bug.id}`, asAgent),

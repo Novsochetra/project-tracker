@@ -123,6 +123,9 @@ const labelIds = z.array(id).max(TICKET_LABELS_MAX, TOO_MANY_LABELS);
 // A ticket from before the cap of 10 may hold up to 50: it can always drop some, and the tracker
 // refuses only a list that grows it past the cap.
 const changedLabelIds = z.array(id).max(50, TOO_MANY_LABELS);
+// Names of labels to add to the ticket, each made first, with its name only, when the project has
+// none of that name in any case (§1.14).
+const newLabels = z.array(labelName).max(TICKET_LABELS_MAX, TOO_MANY_LABELS);
 
 export const createTicketInput = z.object({
   title: z.string().trim().min(1, 'Add a title to create the ticket.').max(TICKET_TITLE_MAX),
@@ -133,6 +136,7 @@ export const createTicketInput = z.object({
   due: dueDate.default(''),
   attachmentIds: attachmentIds('ticket').default([]),
   labelIds: labelIds.default([]),
+  newLabels: newLabels.optional(),
   // From a client that may send the same create again: a repeat gets the ticket the first one made.
   clientId: id.optional(),
 });
@@ -151,6 +155,8 @@ export const updateTicketInput = z.object({
   assignee: z.string().trim().max(TICKET_ASSIGNEE_MAX).optional(),
   due: dueDate.optional(),
   labelIds: changedLabelIds.optional(),
+  // Added to labelIds, or to the ticket's own labels when labelIds is not sent.
+  newLabels: newLabels.optional(),
 });
 export type UpdateTicketInput = z.input<typeof updateTicketInput>;
 

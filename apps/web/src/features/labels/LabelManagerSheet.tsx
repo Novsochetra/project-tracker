@@ -13,7 +13,7 @@ import { useInPlace } from '../statuses/useInPlace';
 import { useRowFocus } from '../statuses/useRowFocus';
 import { LabelDot } from './LabelDot';
 import { LabelEditor } from './LabelEditor';
-import { labelCounts, LABELS_HELP } from './labelForm';
+import { labelCounts, LABELS_HELP, madeByLine } from './labelForm';
 import { useLabelOrder } from './useLabelOrder';
 
 type LabelManagerSheetProps = SheetProps & { projectKey: string };
@@ -94,6 +94,7 @@ function LabelManagerBody({ projectKey, board, onDirtyChange }: LabelManagerBody
           editingId={editingId}
           dragDisabled={editing !== null}
           leading={(label) => <LabelDot color={label.color} large />}
+          subtitle={madeByLine}
           onEdit={(id) => open({ kind: 'edit', id })}
           renderEditor={editor}
           rowRef={rowRef}

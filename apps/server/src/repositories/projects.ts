@@ -42,6 +42,16 @@ export async function updateProjectRow(
   await db.updateTable('projects').set(changes).where('id', '=', id).execute();
 }
 
+// Writes the row as it is, for its lock: on Postgres a second transaction that does the same waits
+// here until the first commits, and then reads what the first wrote.
+export async function lockProjectRow(db: Db, id: string): Promise<void> {
+  await db
+    .updateTable('projects')
+    .set((eb) => ({ updatedAt: eb.ref('updatedAt') }))
+    .where('id', '=', id)
+    .execute();
+}
+
 export async function deleteProjectRow(db: Db, id: string): Promise<void> {
   await db.deleteFrom('projects').where('id', '=', id).execute();
 }

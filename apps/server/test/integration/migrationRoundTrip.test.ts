@@ -493,6 +493,7 @@ const DATA_MODEL: SchemaShape = {
       "instructions text not null default ''",
       'position integer not null',
       'created_at bigint not null',
+      "created_by_agent text not null default ''",
     ],
     indexes: ['index (project_id)'],
     foreignKeys: ['project_id -> projects.id on delete cascade'],

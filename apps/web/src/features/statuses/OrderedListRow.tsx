@@ -15,6 +15,8 @@ export interface OrderedListRowProps {
   item: OrderedItem;
   leading: ReactNode;
   hint: string | null;
+  // A second line under the name, in smaller secondary text.
+  subtitle: string | null;
   count: number;
   editor: ReactNode;
   dragDisabled: boolean;
@@ -62,6 +64,7 @@ function RowContent({
   item,
   leading,
   hint,
+  subtitle,
   count,
   dragDisabled,
   hintId,
@@ -102,7 +105,7 @@ function RowContent({
         onClick={onEdit}
       >
         {leading}
-        <span className={styles.name}>{item.name}</span>
+        <RowName name={item.name} subtitle={subtitle} />
         {hint && <span className={styles.category}>{hint}</span>}
         <span className={styles.count}>
           {count}
@@ -111,5 +114,19 @@ function RowContent({
         <Icon icon={ChevronRight} className={styles.chevron} />
       </button>
     </>
+  );
+}
+
+function RowName({ name, subtitle }: { name: string; subtitle: string | null }) {
+  if (!subtitle) return <span className={styles.name}>{name}</span>;
+
+  return (
+    <span className={styles.names}>
+      <span className={styles.name}>{name}</span>
+      <span className={styles.subtitle}>
+        <span className="visually-hidden">, </span>
+        {subtitle}
+      </span>
+    </span>
   );
 }

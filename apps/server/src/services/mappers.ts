@@ -49,6 +49,7 @@ export const toLabel = (row: LabelRow): Label => ({
   instructions: row.instructions,
   position: row.position,
   createdAt: row.createdAt,
+  createdByAgent: row.createdByAgent,
 });
 
 export const toTicket = (row: TicketRow, projectKey: string, labelIds: string[]): Ticket => ({

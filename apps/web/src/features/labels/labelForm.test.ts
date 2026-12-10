@@ -21,6 +21,7 @@ const bug: Label = {
   instructions: 'Reproduce it first.',
   position: 0,
   createdAt: 1,
+  createdByAgent: '',
 };
 
 describe('the label form', () => {
