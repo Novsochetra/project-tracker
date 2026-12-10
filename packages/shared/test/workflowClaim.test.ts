@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Priority } from '../src/domain/priority';
 import { pickNextBy } from '../src/logic/workflow';
 import { canClaimFrom, chooseClaim, pickNextClaimable } from '../src/logic/workflowClaim';
-import { arrow, ARROWS, GRAPH, STEPS } from './workflowFixtures';
+import { arrow, ARROWS, GRAPH, STATUSES, STEPS } from './workflowFixtures';
 
 const ticket = (statusId: string, stepId: string | null = null) => ({
   key: 'MOB-1',
@@ -117,6 +117,16 @@ describe('pickNextClaimable', () => {
 
     expect(pickNextClaimable(tickets, fromReview)?.id).toBe('MOB-2');
     expect(pickNextClaimable([item(1, 'in_progress', 'high')], GRAPH)).toBeNull();
+  });
+});
+
+describe('a claim arrow out of Done', () => {
+  const OUT_OF_DONE = { steps: STEPS, arrows: [...ARROWS, arrow('done', 'claim', 'tests')] };
+
+  it('never makes a Done ticket claimable', () => {
+    expect(canClaimFrom(ticket('done'), OUT_OF_DONE, STATUSES)).toBe(false);
+    expect(pickNextClaimable([item(1, 'done', 'high')], OUT_OF_DONE, STATUSES)).toBeNull();
+    expect(pickNextClaimable([item(1, 'done', 'high')], OUT_OF_DONE)?.id).toBe('MOB-1');
   });
 });
 

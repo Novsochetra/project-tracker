@@ -1,4 +1,10 @@
-import type { ErrorBody, ProjectDetail, TicketDetail, Workflow } from '@tracker/shared';
+import {
+  defaultWorkflow,
+  type ErrorBody,
+  type ProjectDetail,
+  type TicketDetail,
+  type Workflow,
+} from '@tracker/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { agent, eventTexts, statusOf } from '../helpers/fixtures';
 import { DIALECTS, useTestServer } from '../helpers/server';
@@ -88,6 +94,21 @@ describe.each(DIALECTS)('workflow arrows (%s)', (dialect) => {
       }
     });
 
+    // resolveStatus falls back from Need review to Reviewed, then to In progress itself.
+    it('submits in place in a project with no Need review or Reviewed', async () => {
+      await api.client().deleteStatus(statusOf(project, 'in_review').id);
+      await api.client().deleteStatus(statusOf(project, 'reviewed').id);
+      const { statuses } = await api.client().getProject('MOB');
+      const { version } = await api.client().getWorkflow('MOB');
+      await api.client().saveWorkflow('MOB', { version, ...defaultWorkflow(statuses) });
+      const doing = statusOf(project, 'in_progress').id;
+      await api.client().createTicket('MOB', { title: 'Busy', statusId: doing });
+
+      const detail = await worker().submitForReview('MOB-1', { summary: 'Fixed' });
+      expect(detail.ticket.statusId).toBe(doing);
+      expect(eventTexts(detail).at(-1)).toBe('submitted the work');
+    });
+
     it('still refuses a claim of a ticket waiting for review', async () => {
       const inReview = statusOf(project, 'in_review').id;
       await api.client().createTicket('MOB', { title: 'Crash', statusId: inReview });
@@ -128,7 +149,9 @@ describe.each(DIALECTS)('workflow arrows (%s)', (dialect) => {
       const detail = await worker().claimTicket('MOB-1');
 
       expect(placeOf(detail)).toEqual({ status: 'In progress', step: stepOf('Write tests') });
-      expect(eventTexts(detail).at(-1)).toBe('picked up the ticket and moved it to In progress');
+      expect(eventTexts(detail).at(-1)).toBe(
+        'picked up the ticket and moved it to In progress › Write tests',
+      );
       expect(placeOf(await worker().claimTicket('MOB-1', { to: 'Write tests' }))).toEqual({
         status: 'In progress',
         step: stepOf('Write tests'),
@@ -209,7 +232,9 @@ describe.each(DIALECTS)('workflow arrows (%s)', (dialect) => {
         summary: 'The fix is wrong',
       });
       expect(placeOf(detail)).toEqual({ status: 'In progress', step: stepOf('Implement') });
-      expect(eventTexts(detail).at(-1)).toBe('requested changes and moved it to In progress');
+      expect(eventTexts(detail).at(-1)).toBe(
+        'requested changes and moved it to In progress › Implement',
+      );
     });
 
     it('never refuses a person: no arrow means where the call went before workflows', async () => {
@@ -229,11 +254,49 @@ describe.each(DIALECTS)('workflow arrows (%s)', (dialect) => {
       ).rejects.toMatchObject({ status: 409, message: 'MOB-2 is not waiting for review.' });
     });
 
+    it('refuses a person’s `to` that names no step, and changes nothing', async () => {
+      await worker().claimTicket('MOB-1');
+      await worker().submitForReview('MOB-1', { summary: 'Tests written' });
+      const before = await api.client().getTicket('MOB-1');
+
+      const res = await api.post<ErrorBody>('/api/tickets/MOB-1/submit', {
+        summary: 'Mine',
+        to: 'Neeed review',
+      });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toEqual({
+        code: 'invalid_input',
+        message: 'No step is named Neeed review in MOB.',
+      });
+      expect(await api.client().getTicket('MOB-1')).toEqual(before);
+    });
+
     it('follows the arrow for a person when there is one', async () => {
       const detail = await api.client().claimTicket('MOB-1');
 
       expect(placeOf(detail)).toEqual({ status: 'In progress', step: stepOf('Write tests') });
     });
+  });
+
+  it('reads a claim with JSON’s Content-Type and no body as one with no `to`', async () => {
+    await api.client().createTicket('MOB', { title: 'Crash' });
+    const headers = {
+      'content-type': 'application/json',
+      'x-actor-kind': 'agent',
+      'x-actor-name': 'Worker',
+    };
+
+    for (const body of [undefined, '', '  ']) {
+      const res = await api.app.request('/api/tickets/MOB-1/claim', {
+        method: 'POST',
+        headers,
+        body,
+      });
+      expect(res.status, JSON.stringify(body)).toBe(200);
+    }
+
+    const broken = { method: 'POST', headers, body: '{"to":' };
+    expect((await api.app.request('/api/tickets/MOB-1/claim', broken)).status).toBe(400);
   });
 
   it('bounds `to` like a step’s name', async () => {

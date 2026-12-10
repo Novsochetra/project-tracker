@@ -1,5 +1,6 @@
 import {
   currentStep,
+  findStepByName,
   type Actor,
   type ArrowChoice,
   type ClaimChoice,
@@ -7,10 +8,11 @@ import {
   type WorkflowGraph,
   type WorkflowStep,
 } from '@tracker/shared';
-import type { Db, StatusRow } from '../db/schema';
-import { conflict } from '../errors';
-import { listArrowRows, listStepRows } from '../repositories/workflowSteps';
 import type { UserScope } from '../auth/scope';
+import type { Db, StatusRow } from '../db/schema';
+import { conflict, invalidInput } from '../errors';
+import { listArrowRows, listStepRows } from '../repositories/workflowSteps';
+import { assertMayLeave } from './doneTickets';
 import {
   loadTicketScope,
   requireStatusIn,
@@ -20,7 +22,7 @@ import {
   type TicketScope,
 } from './lookups';
 import { toWorkflowArrow, toWorkflowStep } from './mappers';
-import { workflowMoveText, type WorkflowVerb } from './statusEvents';
+import { placeName, workflowMoveText, type WorkflowVerb } from './statusEvents';
 import type { PlannedChange } from './ticketChanges';
 import { enterStatus, eventEntry } from './ticketWrites';
 
@@ -35,16 +37,23 @@ export async function loadWorkflowGraph(db: Db, projectId: string): Promise<Work
   };
 }
 
-// The graph is read in the same transaction as the ticket, after it, so the write's guard on the
-// ticket's status and step covers what the arrows were chosen from.
-export async function loadWorkflowScope(
-  db: Db,
-  ref: TicketRef,
-  graph?: WorkflowGraph,
-): Promise<WorkflowScope> {
+// Every call reads the ticket, then the statuses, then the graph, in one transaction. The write's
+// guard holds it to the status and step the ticket was read at; a graph saved in between is not
+// guarded, and the call follows the graph it read.
+export async function loadWorkflowScope(db: Db, ref: TicketRef): Promise<WorkflowScope> {
   const scope = await loadTicketScope(db, ref);
 
-  return { ...scope, graph: graph ?? (await loadWorkflowGraph(db, ref.project.id)) };
+  return { ...scope, graph: await loadWorkflowGraph(db, ref.project.id) };
+}
+
+export function workflowScopeOf(
+  ref: TicketRef,
+  statuses: StatusRow[],
+  graph: WorkflowGraph,
+): WorkflowScope {
+  const status = requireStatusIn(statuses, ref.ticket.statusId);
+
+  return { ...ref, statuses, status, graph };
 }
 
 export async function requireWorkflowScope(
@@ -67,22 +76,37 @@ export interface StepTarget {
   step: WorkflowStep | null;
 }
 
+export interface Choice {
+  choice: ArrowChoice | ClaimChoice;
+  to?: string | undefined;
+  // Where the call went before workflows; it may still refuse as it did then.
+  personTarget: () => StatusRow;
+}
+
+// A person's typo in `to` would otherwise send the ticket somewhere they didn't name.
+function assertNamesStep(scope: WorkflowScope, to: string | undefined): void {
+  if (to === undefined || to.trim() === '' || findStepByName(scope.graph.steps, to)) return;
+
+  throw invalidInput(`No step is named ${to.trim()} in ${scope.project.key}.`);
+}
+
 // Only agents are held to the graph. A person's call follows the arrow when there is one, else goes
-// where it went before workflows (`personTarget`, which may still refuse as it did then).
-export function followChoice(
-  actor: Actor,
-  scope: TicketScope,
-  choice: ArrowChoice | ClaimChoice,
-  personTarget: () => StatusRow,
-): StepTarget {
+// where it went before workflows.
+export function followChoice(actor: Actor, scope: WorkflowScope, call: Choice): StepTarget {
+  const { choice } = call;
   if (choice.ok) {
     return { status: requireStatusIn(scope.statuses, choice.to.statusId), step: choice.to };
   }
 
   if (actor.kind === 'agent') throw conflict(choice.refusal);
 
-  return { status: personTarget(), step: null };
+  assertNamesStep(scope, call.to);
+
+  return { status: call.personTarget(), step: null };
 }
+
+const stepsIn = (scope: WorkflowScope, status: StatusRow): number =>
+  scope.graph.steps.filter((step) => step.statusId === status.id).length;
 
 // Writes the target's status and step. Entering another status puts the ticket at the top of it,
 // as every workflow move always has; a move between steps of one status keeps its place.
@@ -95,9 +119,13 @@ export async function moveToStep(
   const { status, step } = move.target;
   const place = step ? { statusId: status.id, stepId: step.id } : { statusId: status.id };
   if (status.id !== scope.status.id) {
+    // Leaving Done needs the person's word, which no claim or review carries, whatever the graph.
+    assertMayLeave(actor, scope);
+    const name = placeName(status.name, step, stepsIn(scope, status));
+
     return {
       changes: { ...(await enterStatus(db, actor, status)), ...place },
-      entries: [eventEntry(workflowMoveText(move.verb, status.name))],
+      entries: [eventEntry(workflowMoveText(move.verb, name))],
     };
   }
 

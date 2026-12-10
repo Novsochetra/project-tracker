@@ -35,7 +35,7 @@ import {
   assertMayPlace,
   placeChange,
   placeEntries,
-  placeOfMove,
+  requirePlace,
   stepOfPlace,
 } from './stepPlacement';
 import { ticketOut } from './ticketOut';
@@ -237,12 +237,11 @@ export async function moveTicket(
 ): Promise<Ticket> {
   const outcome = await inTransaction(ctx, async (trx): Promise<Outcome> => {
     const scope = await requireTicketScope(trx, ctx.scope, key);
-    // A move always names a status, so it always has a place.
-    const place = (await placeOfMove(trx, scope, input))!;
+    const place = await requirePlace(trx, scope, input);
     const { status } = place;
     const tickets = await listTicketRows(trx, scope.project.id);
     const plan = planMove(tickets, scope.ticket.id, { ...input, statusId: status.id });
-    if (!plan && !place.stepChanged) {
+    if (!plan && !place.movesWithinStatus) {
       return { ticket: await ticketOut(trx, scope.ticket, scope.project.key), changed: false };
     }
 

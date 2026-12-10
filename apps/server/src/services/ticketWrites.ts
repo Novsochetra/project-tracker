@@ -80,8 +80,8 @@ export interface TicketWrite {
 // On Postgres another commit can land between this transaction's read and its write (§2). So an
 // agent's write that sets the status must still find the status and step it was read in, which
 // the rules about Done and the workflow's arrows were checked against, and an edit the text it was
-// typed over. A person's own move
-// wins as before: their quick keyboard moves overlap, and must not refuse each other.
+// typed over. A person's own move wins as before: their quick keyboard moves overlap, and must not
+// refuse each other.
 async function saveChanges(db: Db, write: TicketWrite, changes: TicketChanges): Promise<void> {
   const agentMoves = write.actor.kind === 'agent' && changes.statusId !== undefined;
   const inStatus = write.guardStatus === true || agentMoves;
