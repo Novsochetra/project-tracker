@@ -74,10 +74,12 @@
   padding: 0 10px;
 }
 
+/* A full-width button reads at the body size, as the setting rows and segments beside it do. */
 .lg {
   gap: 8px;
   min-height: 36px;
   padding: 0 16px;
+  font-size: var(--size-body);
 }
 
 .header {
