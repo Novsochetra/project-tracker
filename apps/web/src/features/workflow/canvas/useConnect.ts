@@ -1,5 +1,5 @@
 import { useDrag } from '@use-gesture/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { boxAt, type Box, type Point } from './geometry';
 import type { CanvasView } from './useCanvasView';
 import { toCanvas } from './view';
@@ -15,6 +15,9 @@ export interface PendingArrow {
   targetId: string | null;
 }
 
+// A drag that ends on its own handle also clicks it; that click opens no menu.
+const CLICK_AFTER_DRAG_MS = 250;
+
 interface ConnectOptions {
   view: CanvasView;
   // The cards an arrow from the step may end on.
@@ -26,6 +29,7 @@ interface ConnectOptions {
 // card under it; letting go over one asks for the arrow's action.
 export function useConnect({ view, targets, onConnect }: ConnectOptions) {
   const [pending, setPending] = useState<PendingArrow | null>(null);
+  const endedAt = useRef(Number.NEGATIVE_INFINITY);
 
   const bind = useDrag(
     ({ args, last, tap, xy: [clientX, clientY] }) => {
@@ -40,10 +44,15 @@ export function useConnect({ view, targets, onConnect }: ConnectOptions) {
       }
 
       setPending(null);
+      endedAt.current = performance.now();
       if (target) onConnect(fromId, target.id, point);
     },
     { filterTaps: true, pointer: { capture: false, keys: false } },
   );
 
-  return { bind, pending };
+  return {
+    bind,
+    pending,
+    justDragged: () => performance.now() - endedAt.current < CLICK_AFTER_DRAG_MS,
+  };
 }

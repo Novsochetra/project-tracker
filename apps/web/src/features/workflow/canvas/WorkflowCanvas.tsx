@@ -1,21 +1,18 @@
 import type { Status } from '@tracker/shared';
 import { m } from 'motion/react';
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, type PointerEvent } from 'react';
 import { useLatest } from '../../../lib/useLatest';
-import { isDoneStep, stepName } from '../draftModel';
+import { stepName } from '../draftModel';
 import type { WorkflowEditor } from '../useWorkflowEditor';
 import { ArrowEditor } from './ArrowEditor';
 import { ArrowLayer } from './ArrowLayer';
 import styles from './Canvas.module.css';
 import { CanvasCards } from './CanvasCards';
 import { CanvasToolbar } from './CanvasToolbar';
-import { CARD_HEIGHT, CARD_WIDTH, type Point } from './geometry';
 import { TargetMenu } from './TargetMenu';
 import { useCanvasActions } from './useCanvasActions';
-import { useCanvasView } from './useCanvasView';
-import { useCardHeights } from './useCardHeights';
-import { useConnect, type CardBox } from './useConnect';
-import { ARROW_EDITOR_SIZE, panelPlace, toViewport } from './view';
+import { useCanvasLayout } from './useCanvasLayout';
+import { useConnect } from './useConnect';
 
 interface WorkflowCanvasProps {
   editor: WorkflowEditor;
@@ -26,64 +23,21 @@ interface WorkflowCanvasProps {
 const onBackground = (event: PointerEvent) =>
   !(event.target instanceof Element && event.target.closest('[data-canvas-item]'));
 
-function useCards(editor: WorkflowEditor, statuses: readonly Status[]) {
-  const { heights, measure } = useCardHeights();
-  const cards: CardBox[] = editor.draft.steps.map((step) => ({
-    id: step.id,
-    box: { x: step.x, y: step.y, width: CARD_WIDTH, height: heights.get(step.id) ?? CARD_HEIGHT },
-  }));
-  const doneIds = new Set(
-    editor.draft.steps.filter((step) => isDoneStep(step, statuses)).map((step) => step.id),
-  );
-
-  return { cards, doneIds, measure };
-}
-
-// Brings a card into sight: a new step once it has a place, a card nudged by the keys.
-function useShowCard(
-  cards: () => CardBox[],
-  show: (card: CardBox) => void,
-  addedId: string | null,
-) {
-  const showCard = (stepId: string) => {
-    const card = cards().find((candidate) => candidate.id === stepId);
-    if (card) show(card);
-  };
-
-  const latest = useLatest(showCard);
+// Brings a new step's card into sight once it has a place.
+function useShowAdded(show: (stepId: string) => void, addedId: string | null) {
+  const latest = useLatest(show);
   useEffect(() => {
     if (addedId) latest.current(addedId);
   }, [addedId, latest]);
-
-  return showCard;
 }
 
 export function WorkflowCanvas({ editor, statuses }: WorkflowCanvasProps) {
   const { draft, problem } = editor;
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const { cards, doneIds, measure } = useCards(editor, statuses);
-  const latest = useLatest(cards);
-  const view = useCanvasView(viewportRef, () => latest.current.map((card) => card.box));
-  const placeAt = (at: Point) => {
-    const viewport = viewportRef.current;
-    const size = { width: viewport?.clientWidth || 900, height: viewport?.clientHeight || 560 };
-
-    return panelPlace(toViewport(view.current(), at), ARROW_EDITOR_SIZE, size);
-  };
-
-  const actions = useCanvasActions(editor, statuses, placeAt);
-  const boxOf = (stepId: string) => cards.find((card) => card.id === stepId)?.box;
-  const connect = useConnect({
-    view,
-    targets: (fromId) =>
-      latest.current.filter((card) => card.id !== fromId && !doneIds.has(card.id)),
-    onConnect: actions.connect,
-  });
-  const showCard = useShowCard(
-    () => latest.current,
-    (card) => view.show(card.box),
-    actions.addedId,
-  );
+  const { viewportRef, view, focus, boxOf, doneIds, measure, showStep, placeAt, targets } =
+    useCanvasLayout(editor, statuses);
+  const actions = useCanvasActions(editor, statuses, placeAt, focus.focusStep);
+  const connect = useConnect({ view, targets, onConnect: actions.connect });
+  useShowAdded(showStep, actions.addedId);
   const model = actions.editorModel();
 
   return (
@@ -94,6 +48,7 @@ export function WorkflowCanvas({ editor, statuses }: WorkflowCanvasProps) {
         role="group"
         aria-label="Workflow canvas"
         className={styles.viewport}
+        {...focus.handlers}
         onPointerDown={(event) => {
           if (onBackground(event)) actions.closeEditor();
         }}
@@ -119,8 +74,8 @@ export function WorkflowCanvas({ editor, statuses }: WorkflowCanvasProps) {
             measure={measure}
             connect={connect}
             actions={actions}
-            zoom={() => view.zoom.get()}
-            onMoved={showCard}
+            zoom={view.zoom}
+            onMoved={showStep}
           />
         </m.div>
         {model && (

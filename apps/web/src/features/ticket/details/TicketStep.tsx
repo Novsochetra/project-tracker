@@ -2,7 +2,7 @@ import type { TicketDetail } from '@tracker/shared';
 import { Route } from 'lucide-react';
 import { useWorkflow } from '../../../api/hooks/workflow';
 import { Icon } from '../../../components';
-import { ticketStepName } from './ticketStep';
+import { ticketStepName } from './stepLine';
 import styles from './TicketStep.module.css';
 
 interface TicketStepProps {

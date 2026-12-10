@@ -1,7 +1,6 @@
 import { projectDisplayName, sortStatuses } from '@tracker/shared';
-import { useState } from 'react';
-import { useBoard } from '../../api';
-import { useWorkflow } from '../../api/hooks/workflow';
+import { useMemo, useState } from 'react';
+import { isFresh, useFreshBoard, useFreshWorkflow } from '../../api/hooks/workflow';
 import type { SheetProps } from '../../app/sheets/types';
 import { useIsPhone } from '../../lib/media';
 import { Sheet, SheetActionButton, SheetCancelButton } from '../../overlays';
@@ -17,23 +16,27 @@ type WorkflowSheetProps = SheetProps & { projectKey: string };
 
 export function WorkflowSheet({ open, onClose, projectKey }: WorkflowSheetProps) {
   const isPhone = useIsPhone();
-  const board = useBoard(projectKey);
-  const workflow = useWorkflow(projectKey);
-  const statuses = sortStatuses(board.data?.statuses ?? []);
+  const board = useFreshBoard(projectKey);
+  const workflow = useFreshWorkflow(projectKey);
+  const statuses = useMemo(() => sortStatuses(board.data?.statuses ?? []), [board.data]);
   const editor = useWorkflowEditor({
     projectKey,
-    workflow: board.data ? workflow.data : undefined,
+    workflow: isFresh(board) && isFresh(workflow) ? workflow.data : undefined,
     statuses,
     refetch: () => workflow.refetch(),
     onSaved: onClose,
   });
   const [openStepId, setOpenStepId] = useState<string | null>(null);
   const stepOpen = isPhone && openStepId !== null;
+  const close = () => {
+    editor.dismissUndo();
+    onClose();
+  };
 
   return (
     <Sheet
       open={open}
-      onClose={onClose}
+      onClose={close}
       label="Workflow"
       title="Workflow"
       subtitle={board.data && projectDisplayName(board.data.project)}

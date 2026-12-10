@@ -1,7 +1,7 @@
 import type { Status, WorkflowDraft } from '@tracker/shared';
 import type { RefObject } from 'react';
 import { ColorMark, Dropdown } from '../../../components';
-import { arrowTargets, statusOf, stepName } from '../draftModel';
+import { arrowTargets, statusOf, targetName } from '../draftModel';
 import styles from './Canvas.module.css';
 
 interface TargetMenuProps {
@@ -25,7 +25,7 @@ export function TargetMenu({
   const options = fromId
     ? arrowTargets(draft, statuses, fromId).map((step) => ({
         value: step.id,
-        label: stepName(step),
+        label: targetName(fromId, step),
         icon: (
           <ColorMark color={statusOf(statuses, step.statusId)?.color} className={styles.menuMark} />
         ),

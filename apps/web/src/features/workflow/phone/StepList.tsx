@@ -47,7 +47,12 @@ export function StepList({ editor, statuses, onOpenStep }: StepListProps) {
                 )}
               </span>
               {concernsStep(problem, draft, step.id) && (
-                <CircleAlert size={18} className={styles.alert} aria-label="Needs a fix" />
+                <CircleAlert
+                  size={18}
+                  className={styles.alert}
+                  role="img"
+                  aria-label="Needs a fix"
+                />
               )}
               <ChevronRight size={18} className={styles.chevron} aria-hidden="true" />
             </ListRow>

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   clampZoom,
   fitView,
+  openingView,
   panelPlace,
+  READABLE_ZOOM,
   reveal,
   toCanvas,
   toViewport,
@@ -16,8 +18,8 @@ const viewport = { width: 900, height: 560 };
 const box = (x: number, y: number, width = 240, height = 132) => ({ x, y, width, height });
 
 describe('zoom', () => {
-  it('keeps zoom between 50% and 150%', () => {
-    expect(clampZoom(0.1)).toBe(0.5);
+  it('keeps zoom between 35% and 150%', () => {
+    expect(clampZoom(0.1)).toBe(0.35);
     expect(clampZoom(1.2)).toBe(1.2);
     expect(clampZoom(4)).toBe(1.5);
   });
@@ -59,12 +61,30 @@ describe('fitView', () => {
     expect(toViewport(fitted, { x: 0, y: 0 }).x).toBeCloseTo(48);
   });
 
-  it('stops at 50% for a graph too big to fit', () => {
-    expect(fitView([box(0, 0), box(5000, 0)], viewport).zoom).toBe(0.5);
+  it('stops at 35% for a graph too big to fit', () => {
+    expect(fitView([box(0, 0), box(5000, 0)], viewport).zoom).toBe(0.35);
   });
 
   it('centres the origin when there is nothing to fit', () => {
     expect(fitView([], viewport)).toEqual({ x: 450, y: 280, zoom: 1 });
+  });
+});
+
+describe('openingView', () => {
+  it('opens on the whole graph when it reads at 75% or more', () => {
+    const boxes = [box(0, 0), box(320, 0)];
+    expect(openingView(boxes, viewport)).toEqual(fitView(boxes, viewport));
+  });
+
+  it('opens a wide graph at 75% from its first step, centred top to bottom', () => {
+    const boxes = [box(0, 40), box(1600, 40)];
+    const opened = openingView(boxes, viewport);
+    expect(opened.zoom).toBe(READABLE_ZOOM);
+    expect(toViewport(opened, { x: 0, y: 40 + 66 })).toEqual({ x: 24, y: 280 });
+  });
+
+  it('centres the origin when there is nothing to open on', () => {
+    expect(openingView([], viewport)).toEqual({ x: 450, y: 280, zoom: 1 });
   });
 });
 

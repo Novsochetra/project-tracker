@@ -11,7 +11,14 @@ import { useState } from 'react';
 import { Icon, ListCard, ListRow } from '../../../components';
 import { SwipeActions } from '../../../gestures';
 import { ActionSheet } from '../../../overlays';
-import { arrowTargets, moveLabel, movesFrom, stepName, type NextMove } from '../draftModel';
+import {
+  arrowTargets,
+  moveLabel,
+  movesFrom,
+  stepName,
+  targetName,
+  type NextMove,
+} from '../draftModel';
 import type { useDraftEdits } from '../useDraftEdits';
 import type { WorkflowEditor } from '../useWorkflowEditor';
 import styles from './Phone.module.css';
@@ -32,7 +39,7 @@ function NextRow({
   edits,
 }: { move: NextMove } & Omit<NextSectionProps, 'statuses' | 'step'>) {
   const { arrow, target } = move;
-  const label = moveLabel(arrow.action, target);
+  const label = moveLabel(arrow, target);
   const problem = editor.problem?.arrowId === arrow.id ? editor.problem.message : null;
 
   return (
@@ -95,7 +102,7 @@ export function NextSection({ editor, statuses, step, edits }: NextSectionProps)
         open={asking?.kind === 'action'}
         onClose={() => setAsking(null)}
         label="Add next step"
-        caption={`What does an agent do to leave ${stepName(step)}?`}
+        caption={`What does an agent do at ${stepName(step)}?`}
         actions={WORKFLOW_ACTIONS.map((action) => ({
           label: WORKFLOW_ACTION_LABELS[action],
           onSelect: () => setAsking({ kind: 'target', action }),
@@ -107,7 +114,7 @@ export function NextSection({ editor, statuses, step, edits }: NextSectionProps)
         label="Next step"
         caption={targets.length > 0 ? 'Which step does it lead to?' : 'No step is left to lead to.'}
         actions={targets.map((target) => ({
-          label: stepName(target),
+          label: targetName(step.id, target),
           onSelect: () => {
             if (asking?.kind === 'target') {
               edits.addArrow({ fromStepId: step.id, toStepId: target.id, action: asking.action });

@@ -26,7 +26,7 @@ interface StepScreenProps {
 
 export function StepScreen({ editor, statuses, step, onDeleted }: StepScreenProps) {
   const { draft, problem } = editor;
-  const edits = useDraftEdits(draft, editor.dispatch);
+  const edits = useDraftEdits(editor);
   const [confirming, setConfirming] = useState(false);
   const done = isDoneStep(step, statuses);
   const edit = (change: StepEdit) =>

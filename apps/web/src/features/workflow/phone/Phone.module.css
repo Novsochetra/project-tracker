@@ -134,9 +134,11 @@
   background: var(--surface);
 }
 
+/* A 44px target laid over the row's padding, so the row keeps its 32px line. */
 .whenInput {
   width: 100%;
-  height: 32px;
+  height: var(--touch-target);
+  margin: calc((32px - var(--touch-target)) / 2) 0;
   padding: 0;
   border: 0;
   background: transparent;

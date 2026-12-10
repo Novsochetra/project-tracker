@@ -1,6 +1,6 @@
 import type { WorkflowStep } from '@tracker/shared';
 import { describe, expect, it } from 'vitest';
-import { ticketStepName } from './ticketStep';
+import { ticketStepName } from './stepLine';
 
 const step = (id: string, statusId: string, name: string, position: number): WorkflowStep => ({
   id,

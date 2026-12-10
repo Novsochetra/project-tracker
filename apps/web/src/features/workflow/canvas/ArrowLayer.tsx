@@ -1,9 +1,9 @@
 import type { WorkflowDraftArrow, WorkflowProblem } from '@tracker/shared';
 import clsx from 'clsx';
-import type { KeyboardEvent, PointerEvent } from 'react';
-import { arrowRoute, PORT_Y, type Box, type Point, type Route } from './geometry';
+import type { KeyboardEvent } from 'react';
+import { chipText, staysPut } from '../draftModel';
+import { arrowRoute, PORT_Y, selfRoute, type Box, type Point, type Route } from './geometry';
 import { routeArrows, type RoutedArrow } from './routes';
-import { chipText } from '../draftModel';
 import styles from './Canvas.module.css';
 import type { PendingArrow } from './useConnect';
 
@@ -14,13 +14,15 @@ interface ArrowLayerProps {
   problem: WorkflowProblem | null;
   pending: PendingArrow | null;
   openId: string | null;
-  onOpen: (arrowId: string, at: Point) => void;
+  onOpen: (arrowId: string, at: Point, opener?: HTMLElement) => void;
   onDelete: (arrowId: string) => void;
 }
 
 function pendingRoute(pending: PendingArrow, boxOf: ArrowLayerProps['boxOf']): Route | null {
   const from = boxOf(pending.fromId);
   if (!from) return null;
+
+  if (pending.targetId === pending.fromId) return selfRoute(from);
 
   const target = pending.targetId ? boxOf(pending.targetId) : undefined;
   const point = { x: pending.point.x, y: pending.point.y - PORT_Y, width: 0, height: 0 };
@@ -29,11 +31,8 @@ function pendingRoute(pending: PendingArrow, boxOf: ArrowLayerProps['boxOf']): R
 }
 
 function Wires({ drawn, pending, problem, openId, onOpen }: WiresProps) {
-  // Only the main button clicks a wire; its chip is the one keys and screen readers reach.
-  const press = (arrowId: string, label: Point) => (event: PointerEvent) => {
-    if (event.button === 0) onOpen(arrowId, label);
-  };
-
+  // A click, not a pointer up: an arrow drawn and dropped across this one starts its press on a
+  // handle, so it is no click on this line. Its chip is the one keys and screen readers reach.
   return (
     <svg className={styles.wires} aria-hidden="true">
       {drawn.map(({ arrow, route }) => (
@@ -49,7 +48,7 @@ function Wires({ drawn, pending, problem, openId, onOpen }: WiresProps) {
             d={route.path}
             className={styles.hit}
             data-canvas-item=""
-            onPointerUp={press(arrow.id, route.label)}
+            onClick={() => onOpen(arrow.id, route.label)}
           />
         </g>
       ))}
@@ -70,6 +69,11 @@ interface WiresProps {
   openId: string | null;
   onOpen: (arrowId: string, at: Point) => void;
 }
+
+const routeName = (arrow: WorkflowDraftArrow, nameOf: ArrowLayerProps['nameOf']): string =>
+  staysPut(arrow)
+    ? `${nameOf(arrow.fromStepId)}, stays here`
+    : `${nameOf(arrow.fromStepId)} to ${nameOf(arrow.toStepId)}`;
 
 export function ArrowLayer(props: ArrowLayerProps) {
   const { arrows, boxOf, nameOf, problem, onOpen, onDelete } = props;
@@ -97,13 +101,14 @@ export function ArrowLayer(props: ArrowLayerProps) {
           className={styles.chipSpot}
           style={{ left: route.label.x, top: route.label.y }}
           data-canvas-item=""
+          data-arrow-id={arrow.id}
         >
           <button
             type="button"
             className={styles.chip}
             data-problem={problem?.arrowId === arrow.id || undefined}
-            aria-label={`${chipText(arrow)}: ${nameOf(arrow.fromStepId)} to ${nameOf(arrow.toStepId)}`}
-            onClick={() => onOpen(arrow.id, route.label)}
+            aria-label={`${chipText(arrow)}: ${routeName(arrow, nameOf)}`}
+            onClick={(event) => onOpen(arrow.id, route.label, event.currentTarget)}
             onKeyDown={onKeyDown(arrow.id)}
           >
             {chipText(arrow)}

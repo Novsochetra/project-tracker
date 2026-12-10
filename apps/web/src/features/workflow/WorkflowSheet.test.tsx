@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@tracker/client';
 import { useState } from 'react';
@@ -35,17 +35,12 @@ async function openSheet(server = fakeWorkflowServer()) {
 
 let restore: () => void;
 
-// The canvas's pinch takes every pointer that lands on it; jsdom has no pointer capture.
 beforeEach(() => {
   restore = sheetTestSetup();
-  Element.prototype.setPointerCapture = vi.fn();
   vi.mocked(playSound).mockClear();
 });
 
-afterEach(() => {
-  restore();
-  Reflect.deleteProperty(Element.prototype, 'setPointerCapture');
-});
+afterEach(() => restore());
 
 describe('the workflow canvas', () => {
   it("draws a card per step and the default flow's arrows", async () => {
@@ -56,7 +51,68 @@ describe('the workflow canvas', () => {
 
     expect(chip('Claim: To do to In progress')).toBeInTheDocument();
     expect(chip('Request changes: Need review to To do')).toBeInTheDocument();
+    expect(chip('Submit: Need review, stays here')).toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
+  });
+
+  it('draws an arrow back to its own step, offered as staying', async () => {
+    const { user } = await openSheet();
+    await user.click(
+      within(sheet()).getByRole('button', { name: 'Draw an arrow from In progress' }),
+    );
+    await user.click(screen.getByRole('option', { name: 'Stays here' }));
+
+    const editor = screen.getByRole('dialog', { name: 'New arrow' });
+    expect(within(editor).getByText('In progress → stays here')).toBeInTheDocument();
+    await user.click(within(editor).getByRole('button', { name: 'Claim' }));
+    expect(chip('Claim: In progress, stays here')).toBeInTheDocument();
+  });
+
+  it("opens an arrow's editor on a click on its line, not when a drag ends over it", async () => {
+    await openSheet();
+    const line = sheet().querySelector('path[data-canvas-item]')!;
+    fireEvent.pointerUp(line, { button: 0 });
+    expect(screen.queryByRole('dialog', { name: 'Edit arrow' })).not.toBeInTheDocument();
+
+    fireEvent.click(line);
+    expect(screen.getByRole('dialog', { name: 'Edit arrow' })).toBeInTheDocument();
+  });
+
+  it('gives focus back to the chip that opened the editor, and to the next card after a delete', async () => {
+    const { user } = await openSheet();
+    const claim = chip('Claim: To do to In progress');
+    claim.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('dialog', { name: 'Edit arrow' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Edit arrow' })).not.toBeInTheDocument();
+    expect(claim).toHaveFocus();
+
+    card('In progress').focus();
+    await user.keyboard('{Delete}');
+    expect(card('Need review')).toHaveFocus();
+  });
+
+  it('takes the Undo toast away when the workflow is saved', async () => {
+    const { user } = await openSheet();
+    await user.click(chip('Claim: To do to In progress'));
+    await user.click(screen.getByRole('button', { name: 'Delete arrow' }));
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+
+    await user.click(saveButton());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+  });
+
+  it('takes the Undo toast away when the editor is cancelled', async () => {
+    const { user } = await openSheet();
+    card('Reviewed').focus();
+    await user.keyboard('{Delete}');
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+
+    // A desktop's Cancel is a deliberate click, so it closes without asking.
+    await user.click(within(sheet()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+    expect(screen.queryByRole('dialog', { name: 'Workflow' })).toBeNull();
   });
 
   it('locks the Done step: no handle, and a note that only you move tickets there', async () => {

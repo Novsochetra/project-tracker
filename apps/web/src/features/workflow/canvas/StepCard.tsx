@@ -6,7 +6,8 @@ import {
 } from '@tracker/shared';
 import clsx from 'clsx';
 import { Lock } from 'lucide-react';
-import { useEffect, useRef, type Dispatch, type KeyboardEvent } from 'react';
+import type { MotionValue } from 'motion/react';
+import { memo, useEffect, useRef, type Dispatch, type KeyboardEvent } from 'react';
 import { AutoTextarea } from '../../../components';
 import type { DraftAction } from '../draftReducer';
 import { stepName } from '../draftModel';
@@ -24,7 +25,7 @@ export interface StepCardProps {
   problem: string | null;
   focusName: boolean;
   dropTarget: boolean;
-  zoom: () => number;
+  zoom: MotionValue<number>;
   dispatch: Dispatch<DraftAction>;
   measure: (element: HTMLElement | null) => (() => void) | undefined;
   connect: ReturnType<typeof useConnect>['bind'];
@@ -72,7 +73,7 @@ function useCardKeys({
   };
 }
 
-export function StepCard(props: StepCardProps) {
+export const StepCard = memo(function StepCard(props: StepCardProps) {
   const { step, status, statuses, done, problem, dispatch, measure, connect, onDelete } = props;
   const name = stepName(step);
   const drag = useCardDrag({ id: step.id, x: step.x, y: step.y, zoom: props.zoom, dispatch });
@@ -124,7 +125,7 @@ export function StepCard(props: StepCardProps) {
       )}
     </div>
   );
-}
+});
 
 interface CardFieldsProps {
   step: WorkflowDraftStep;
@@ -139,9 +140,14 @@ function CardFields({ step, done, problem, focusName, dispatch }: CardFieldsProp
   const edit = (edit: { name?: string; instructions?: string }) =>
     dispatch({ type: 'editStep', id: step.id, edit });
 
-  // A step just added has its name picked, ready to be typed over.
+  // A step just added has its name picked, ready to be typed over. The canvas pans to it; letting
+  // focus scroll the viewport would shift the whole canvas off its pan.
   useEffect(() => {
-    if (focusName) nameRef.current?.select();
+    const input = nameRef.current;
+    if (!focusName || !input) return;
+
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(0, input.value.length);
   }, [focusName]);
 
   return (

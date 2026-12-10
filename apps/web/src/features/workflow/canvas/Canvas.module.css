@@ -29,6 +29,14 @@
   font-size: var(--size-secondary);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition:
+    scale var(--duration-press) ease-out,
+    filter var(--duration-press) ease-out;
+}
+
+.zoomLabel:active {
+  scale: 0.96;
+  filter: brightness(var(--dim-pressed));
 }
 
 @media (hover: hover) {
@@ -151,17 +159,19 @@
   background: var(--surface);
   box-shadow: var(--shadow-raised);
   color: var(--ink);
-  font-family: var(--font-sans);
   font: var(--text-caption);
   font-weight: var(--weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
-  transition: scale var(--duration-press) ease-out;
+  transition:
+    scale var(--duration-press) ease-out,
+    filter var(--duration-press) ease-out;
 }
 
 .chip:active {
   scale: 0.96;
+  filter: brightness(var(--dim-pressed));
 }
 
 .chip:focus-visible {
@@ -192,11 +202,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .chip {
+  .chip,
+  .zoomLabel {
     transition: none;
   }
 
-  .chip:active {
+  .chip:active,
+  .zoomLabel:active {
     scale: none;
   }
 }

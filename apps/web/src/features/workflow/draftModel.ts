@@ -89,11 +89,31 @@ export const movesFrom = (draft: WorkflowDraft, stepId: string): NextMove[] =>
 export const stepName = (step: WorkflowDraftStep | undefined): string =>
   step?.name.trim() || 'Unnamed step';
 
-export const moveLabel = (action: WorkflowAction, target: WorkflowDraftStep | undefined): string =>
-  `${WORKFLOW_ACTION_LABELS[action]} → ${stepName(target)}`;
+type Route = Pick<WorkflowDraftArrow, 'fromStepId' | 'toStepId'>;
 
-// Where an arrow may lead from a step: not back to it, and never into Done. With an action, not to
-// a step that action already leads to.
+// An arrow back to its own step does the action's write and leaves the ticket where it is.
+export const staysPut = (route: Route): boolean => route.fromStepId === route.toStepId;
+
+export const moveLabel = (
+  arrow: Route & Pick<WorkflowDraftArrow, 'action'>,
+  target: WorkflowDraftStep | undefined,
+): string =>
+  `${WORKFLOW_ACTION_LABELS[arrow.action]} → ${staysPut(arrow) ? 'stays here' : stepName(target)}`;
+
+// A step offered as where an arrow leads: its own reads as staying.
+export const targetName = (fromId: string, step: WorkflowDraftStep): string =>
+  step.id === fromId ? 'Stays here' : stepName(step);
+
+export const routeTitle = (
+  from: WorkflowDraftStep | undefined,
+  to: WorkflowDraftStep | undefined,
+): string =>
+  from && from.id === to?.id
+    ? `${stepName(from)} → stays here`
+    : `${stepName(from)} → ${stepName(to)}`;
+
+// Where an arrow may lead from a step: back to itself too, but never into Done. With an action, not
+// to a step that action already leads to.
 export function arrowTargets(
   draft: WorkflowDraft,
   statuses: readonly Status[],
@@ -106,9 +126,7 @@ export function arrowTargets(
       .map((arrow) => arrow.toStepId),
   );
 
-  return draft.steps.filter(
-    (step) => step.id !== fromId && !isDoneStep(step, statuses) && !taken.has(step.id),
-  );
+  return draft.steps.filter((step) => !isDoneStep(step, statuses) && !taken.has(step.id));
 }
 
 // Whether a problem is about the step itself or one of the arrows that leave it, as the phone's
@@ -119,6 +137,7 @@ export function concernsStep(
   stepId: string,
 ): boolean {
   if (!problem) return false;
+
   if (problem.stepId === stepId) return true;
 
   const arrow = draft.arrows.find((candidate) => candidate.id === problem.arrowId);
@@ -131,7 +150,7 @@ type Suggestions = Partial<Record<StatusCategory, Partial<Record<StatusCategory,
 // The move today's flow makes between two kinds of status (architecture §1.2).
 const SUGGESTED: Suggestions = {
   todo: { in_progress: 'claim' },
-  in_progress: { in_review: 'submit' },
+  in_progress: { in_review: 'submit', in_progress: 'claim' },
   in_review: { reviewed: 'approve', todo: 'request_changes', in_progress: 'request_changes' },
 };
 

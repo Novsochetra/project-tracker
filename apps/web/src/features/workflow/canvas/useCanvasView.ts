@@ -6,6 +6,7 @@ import { usePrefersReducedMotion } from '../../../lib/media';
 import type { Box, Point } from './geometry';
 import {
   fitView,
+  openingView,
   reveal,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -94,6 +95,7 @@ export function useCanvasView(
         }
 
         if (tap) return;
+
         x.set(x.get() + dx);
         y.set(y.get() + dy);
       },
@@ -110,7 +112,13 @@ export function useCanvasView(
       target: viewportRef,
       eventOptions: { passive: false },
       drag: { filterTaps: true, pointer: { capture: false, keys: false } },
-      pinch: { scaleBounds: { min: ZOOM_MIN, max: ZOOM_MAX }, from: () => [zoom.get(), 0] },
+      // Fingers pinch through touch events: pinching on pointer events would capture every mouse
+      // press on the canvas, and a trackpad's pinch comes as a Ctrl+wheel either way.
+      pinch: {
+        scaleBounds: { min: ZOOM_MIN, max: ZOOM_MAX },
+        from: () => [zoom.get(), 0],
+        pointer: { touch: true },
+      },
     },
   );
 
@@ -120,7 +128,7 @@ export function useCanvasView(
     if (framed.current) return;
 
     framed.current = true;
-    set(fitView(boxes(), size()));
+    set(openingView(boxes(), size()));
   });
 
   return {

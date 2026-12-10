@@ -9,9 +9,11 @@ import {
   isDoneStep,
   moveLabel,
   movesFrom,
+  routeTitle,
   saveInput,
   stepsInStatusOrder,
   suggestAction,
+  targetName,
 } from './draftModel';
 import { savedWorkflow, STATUS, startDraft, stepIdOf, statuses } from './test/fixtures';
 
@@ -62,20 +64,28 @@ describe('steps and moves', () => {
 
   it('names the moves out of a step', () => {
     const moves = movesFrom(startDraft(), stepIdOf(STATUS.review));
-    expect(moves.map(({ arrow, target }) => moveLabel(arrow.action, target))).toEqual([
+    expect(moves.map(({ arrow, target }) => moveLabel(arrow, target))).toEqual([
+      'Submit → stays here',
       'Approve → Reviewed',
       'Request changes → To do',
     ]);
-    expect(moveLabel('submit', undefined)).toBe('Submit → Unnamed step');
+    const lost = { fromStepId: 'a', toStepId: 'gone', action: 'submit' as const };
+    expect(moveLabel(lost, undefined)).toBe('Submit → Unnamed step');
   });
 
-  it('offers every target but itself, Done and the ones the action already reaches', () => {
+  it('offers every target, itself as staying, but not Done or the ones the action reaches', () => {
     const names = (action?: WorkflowAction) =>
       arrowTargets(startDraft(), statuses, stepIdOf(STATUS.review), action).map(
         (step) => step.name,
       );
-    expect(names()).toEqual(['To do', 'In progress', 'Reviewed']);
-    expect(names('request_changes')).toEqual(['In progress', 'Reviewed']);
+    expect(names()).toEqual(['To do', 'In progress', 'Need review', 'Reviewed']);
+    expect(names('request_changes')).toEqual(['In progress', 'Need review', 'Reviewed']);
+    expect(names('submit')).toEqual(['To do', 'In progress', 'Reviewed']);
+    const review = stepOf(STATUS.review);
+    expect(targetName(review.id, review)).toBe('Stays here');
+    expect(targetName(review.id, stepOf(STATUS.todo))).toBe('To do');
+    expect(routeTitle(review, review)).toBe('Need review → stays here');
+    expect(routeTitle(review, stepOf(STATUS.todo))).toBe('Need review → To do');
   });
 });
 
@@ -87,6 +97,8 @@ describe('suggestAction', () => {
     [STATUS.review, STATUS.progress, 'request_changes'],
     [STATUS.todo, STATUS.reviewed, 'claim'],
     [STATUS.reviewed, STATUS.progress, 'submit'],
+    [STATUS.progress, STATUS.progress, 'claim'],
+    [STATUS.review, STATUS.review, 'submit'],
   ])('from %s to %s offers %s', (from, to, action) => {
     expect(suggestAction(statuses, stepOf(from), stepOf(to))).toBe(action);
   });

@@ -1,6 +1,6 @@
 import type { WorkflowDraftArrow } from '@tracker/shared';
 import { describe, expect, it } from 'vitest';
-import { CARD_HEIGHT, CARD_WIDTH, type Box } from './geometry';
+import { CARD_HEIGHT, CARD_WIDTH, selfRoute, type Box } from './geometry';
 import { arrowSlots, routeArrows } from './routes';
 
 const arrow = (id: string, fromStepId: string, toStepId: string): WorkflowDraftArrow => ({
@@ -39,6 +39,12 @@ describe('routeArrows', () => {
     const floorOf = (id: string) =>
       routed.find(({ arrow: routedArrow }) => routedArrow.id === id)!.route.label.y;
     expect(floorOf('short')).toBeLessThan(floorOf('long'));
+  });
+
+  it('draws an arrow back to its own step as a loop over its card, one above another', () => {
+    const routed = routeArrows([arrow('stay', 'b', 'b'), arrow('again', 'b', 'b')], boxOf);
+    expect(routed[0]!.route).toEqual(selfRoute(boxes.b!, 0));
+    expect(routed[1]!.route).toEqual(selfRoute(boxes.b!, 1));
   });
 
   it('keeps loops that do not overlap on the same lane', () => {

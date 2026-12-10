@@ -7,6 +7,7 @@ import {
   CARD_WIDTH,
   isLoop,
   PORT_Y,
+  selfRoute,
   settlePlace,
   type Box,
 } from './geometry';
@@ -68,6 +69,44 @@ describe('arrowRoute', () => {
   it('loops round a step too close on the right to curve into', () => {
     expect(isLoop(card(0), card(CARD_WIDTH + 8))).toBe(true);
     expect(isLoop(card(0), card(CARD_WIDTH + 80))).toBe(false);
+  });
+});
+
+describe('selfRoute', () => {
+  it('loops over the top right of its card and comes down onto it', () => {
+    const route = selfRoute(card(320, 100));
+    const [startX, startY] = numbersIn(route.path);
+    expect([startX, startY]).toEqual([320 + CARD_WIDTH, 100 + PORT_Y]);
+    expect(route.head).toMatch(/^M 488 100 /);
+    expect(route.label.y).toBeLessThan(100);
+    expect(selfRoute(card(320, 100), 1).label.y).toBeLessThan(route.label.y);
+  });
+});
+
+describe('route extents', () => {
+  const contains = (outer: Box, inner: Box) =>
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height;
+
+  it('cover the chip and the line, past the cards for a loop', () => {
+    const from = card(640);
+    const loop = arrowRoute(from, card(0));
+    expect(loop.extent.y + loop.extent.height).toBeGreaterThan(CARD_HEIGHT + 48);
+    expect(loop.extent.x + loop.extent.width).toBeGreaterThan(640 + CARD_WIDTH);
+    expect(
+      contains(loop.extent, {
+        x: loop.label.x - 100,
+        y: loop.label.y - 16,
+        width: 200,
+        height: 32,
+      }),
+    ).toBe(true);
+
+    const stay = selfRoute(from);
+    expect(stay.extent.y).toBeLessThan(stay.label.y - 15);
+    expect(stay.extent.x + stay.extent.width).toBeGreaterThan(640 + CARD_WIDTH + 20);
   });
 });
 

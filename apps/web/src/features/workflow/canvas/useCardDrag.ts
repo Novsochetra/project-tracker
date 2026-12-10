@@ -1,5 +1,5 @@
 import { useDrag } from '@use-gesture/react';
-import { animate } from 'motion/react';
+import { animate, cancelFrame, frame, type MotionValue } from 'motion/react';
 import { useEffect, useRef, useState, type Dispatch } from 'react';
 import { usePrefersReducedMotion } from '../../../lib/media';
 import type { DraftAction } from '../draftReducer';
@@ -9,7 +9,7 @@ interface CardDragOptions {
   id: string;
   x: number;
   y: number;
-  zoom: () => number;
+  zoom: MotionValue<number>;
   dispatch: Dispatch<DraftAction>;
 }
 
@@ -22,9 +22,9 @@ const onControl = (target: EventTarget | null): boolean =>
 export function useCardDrag({ id, x, y, zoom, dispatch }: CardDragOptions) {
   const [dragging, setDragging] = useState(false);
   const reducedMotion = usePrefersReducedMotion();
-  const stops = useRef<Array<() => void>>([]);
-  const stopSettling = () => stops.current.forEach((stop) => stop());
-  useEffect(() => () => stops.current.forEach((stop) => stop()), []);
+  const stop = useRef<(() => void) | null>(null);
+  const stopSettling = () => stop.current?.();
+  useEffect(() => () => stop.current?.(), []);
 
   const settle = (from: { x: number; y: number }, velocity: { x: number; y: number }) => {
     const to = settlePlace(from);
@@ -33,19 +33,33 @@ export function useCardDrag({ id, x, y, zoom, dispatch }: CardDragOptions) {
       return;
     }
 
+    // One spring moves both axes of `place`; the card follows it once a frame, after motion has
+    // written the frame's values, rather than once for each axis.
     const place = { ...from };
-    const glide = (axis: 'x' | 'y') =>
-      animate(from[axis], to[axis], {
-        type: 'spring',
-        visualDuration: 0.3,
-        bounce: 0.2,
-        velocity: velocity[axis],
-        onUpdate: (value) => {
-          place[axis] = value;
-          dispatch({ type: 'moveStep', id, ...place });
-        },
-      });
-    stops.current = [glide('x'), glide('y')].map((controls) => () => controls.stop());
+    const follow = () => dispatch({ type: 'moveStep', id, x: place.x, y: place.y });
+    const spring = { type: 'spring' as const, visualDuration: 0.3, bounce: 0.2 };
+    const controls = animate(
+      place,
+      { x: to.x, y: to.y },
+      { ...spring, x: { ...spring, velocity: velocity.x }, y: { ...spring, velocity: velocity.y } },
+    );
+    frame.postRender(follow, true);
+
+    let running = true;
+    const end = () => {
+      running = false;
+      cancelFrame(follow);
+    };
+
+    // A new drag stops the spring where it is; only one left to finish lands on the grid.
+    void controls.finished.then(() => {
+      if (running) dispatch({ type: 'moveStep', id, ...to });
+      end();
+    });
+    stop.current = () => {
+      end();
+      controls.stop();
+    };
   };
 
   const bind = useDrag(
@@ -59,7 +73,7 @@ export function useCardDrag({ id, x, y, zoom, dispatch }: CardDragOptions) {
       if (first) stopSettling();
       if (tap) return start;
 
-      const scale = zoom();
+      const scale = zoom.get();
       const place = { x: start.x + mx / scale, y: start.y + my / scale };
       setDragging(!last);
       if (!last) {

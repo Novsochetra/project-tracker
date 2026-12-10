@@ -1,4 +1,3 @@
-/* Laid out as the property rows above it, but only read: a person moves the ticket by status. */
 .row {
   display: flex;
   align-items: center;

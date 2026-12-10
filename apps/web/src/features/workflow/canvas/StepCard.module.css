@@ -76,7 +76,10 @@
   font-family: var(--font-sans);
   font-size: var(--size-secondary);
   cursor: pointer;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    scale var(--duration-press) ease-out,
+    filter var(--duration-press) ease-out;
 }
 
 .statusName {
@@ -100,7 +103,15 @@
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out),
+    scale var(--duration-press) ease-out,
+    filter var(--duration-press) ease-out;
+}
+
+.status:active,
+.delete:active {
+  scale: 0.96;
+  filter: brightness(var(--dim-pressed));
 }
 
 @media (hover: hover) {
@@ -227,6 +238,12 @@
   }
 }
 
+/* After hover's 1.3, so a press shrinks the dot back down and dims it. */
+.handle:active::before {
+  scale: 0.96;
+  filter: brightness(var(--dim-pressed));
+}
+
 .handle:focus-visible {
   outline: none;
 }
@@ -237,8 +254,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card,
+  .status,
+  .delete,
   .handle::before {
     transition: none;
+  }
+
+  .status:active,
+  .delete:active,
+  .handle:active::before {
+    scale: none;
   }
 
   .card[data-dragging] {

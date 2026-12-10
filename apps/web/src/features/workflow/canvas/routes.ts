@@ -1,5 +1,5 @@
 import type { WorkflowDraftArrow } from '@tracker/shared';
-import { arrowRoute, isLoop, type Box, type Route, type Slot } from './geometry';
+import { arrowRoute, isLoop, selfRoute, type Box, type Route, type Slot } from './geometry';
 
 export interface RoutedArrow {
   arrow: WorkflowDraftArrow;
@@ -70,9 +70,14 @@ export function routeArrows(
     return from && to ? [{ arrow, from, to }] : [];
   });
   const slots = arrowSlots(arrows);
-  const lanes = loopLanes(placed.filter(({ from, to }) => isLoop(from, to)));
+  const stays = (arrow: WorkflowDraftArrow) => arrow.fromStepId === arrow.toStepId;
+  const lanes = loopLanes(
+    placed.filter(({ arrow, from, to }) => !stays(arrow) && isLoop(from, to)),
+  );
 
   return placed.map(({ arrow, from, to }) => {
+    if (stays(arrow)) return { arrow, route: selfRoute(from, slots.get(arrow.id)?.index) };
+
     const lane = lanes.get(arrow.id);
     const slot = lane === undefined ? slots.get(arrow.id) : { index: lane, count: 1 };
 

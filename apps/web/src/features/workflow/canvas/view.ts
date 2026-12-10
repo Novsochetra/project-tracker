@@ -12,10 +12,13 @@ export interface Size {
   height: number;
 }
 
-export const ZOOM_MIN = 0.5;
+export const ZOOM_MIN = 0.35;
 export const ZOOM_MAX = 1.5;
 export const ZOOM_STEP = 1.25;
+// Below this a card's text is too small to read, so the canvas never opens further out.
+export const READABLE_ZOOM = 0.75;
 const FIT_PADDING = 48;
+const OPEN_INSET = 24;
 
 export const clampZoom = (zoom: number): number => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
 
@@ -71,8 +74,25 @@ export function fitView(boxes: readonly Box[], viewport: Size): View {
   };
 }
 
+// The canvas opens on the whole graph when it reads at that size, else at a readable size from its
+// first step, centred top to bottom: the rest is a pan away.
+export function openingView(boxes: readonly Box[], viewport: Size): View {
+  const fitted = fitView(boxes, viewport);
+  const bounds = boundsOf(boxes);
+  if (!bounds || fitted.zoom >= READABLE_ZOOM) return fitted;
+
+  const zoom = READABLE_ZOOM;
+
+  return {
+    x: OPEN_INSET - bounds.x * zoom,
+    y: viewport.height / 2 - (bounds.y + bounds.height / 2) * zoom,
+    zoom,
+  };
+}
+
 function shiftInto(start: number, length: number, room: number, margin: number): number {
   if (length + 2 * margin > room || start < margin) return margin - start;
+
   if (start + length > room - margin) return room - margin - (start + length);
 
   return 0;

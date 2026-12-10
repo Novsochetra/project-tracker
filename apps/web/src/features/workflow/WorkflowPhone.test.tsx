@@ -60,6 +60,7 @@ describe('the phone workflow list', () => {
     expect(within(sheet()).getByRole('textbox', { name: 'Name' })).toHaveValue('Need review');
     expect(within(sheet()).getByRole('textbox', { name: 'Instructions' })).toBeInTheDocument();
     const next = within(sheet()).getByRole('region', { name: 'Next' });
+    expect(within(next).getByText('Submit → stays here')).toBeInTheDocument();
     expect(within(next).getByText('Approve → Reviewed')).toBeInTheDocument();
     expect(within(next).getByText('Request changes → To do')).toBeInTheDocument();
   });

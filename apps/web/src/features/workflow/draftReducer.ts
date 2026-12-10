@@ -49,8 +49,6 @@ const sameRoute = (arrow: WorkflowDraftArrow, other: WorkflowDraftArrow): boolea
 
 // Drawing an arrow that is already there keeps one and takes the new condition.
 function addArrow(draft: WorkflowDraft, arrow: WorkflowDraftArrow): WorkflowDraft {
-  if (arrow.fromStepId === arrow.toStepId) return draft;
-
   const existing = draft.arrows.find((other) => sameRoute(other, arrow));
   if (existing) return editArrow(draft, existing.id, { condition: arrow.condition });
 

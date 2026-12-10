@@ -84,16 +84,15 @@ describe('draftReducer', () => {
     expect(twice.arrows.at(-1)).toEqual({ ...arrow, condition: 'a small fix' });
   });
 
-  it('never draws an arrow from a step back to itself', () => {
-    const before = startDraft();
+  it('draws an arrow back to its own step, as staying put', () => {
     const arrow = {
-      id: 'loop',
-      fromStepId: todoStep,
-      toStepId: todoStep,
+      id: 'stay',
+      fromStepId: progressStep,
+      toStepId: progressStep,
       action: 'claim' as const,
       condition: '',
     };
-    expect(run(before, { type: 'addArrow', arrow })).toBe(before);
+    expect(run(startDraft(), { type: 'addArrow', arrow }).arrows.at(-1)).toEqual(arrow);
   });
 
   it("edits an arrow's action and condition, and deletes it with Undo", () => {

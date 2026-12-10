@@ -12,6 +12,8 @@ export interface Route {
   path: string;
   head: string;
   label: Point;
+  // What the line, its head and its chip cover, so Fit frames all of it.
+  extent: Box;
 }
 
 // Cards are this wide on the canvas; the default graph puts them WORKFLOW_STEP_SPACING apart.
@@ -36,6 +38,12 @@ const LOOP_DEPTH = 48;
 const LOOP_REACH = 40;
 const HEAD_LENGTH = 10;
 const HEAD_HALF_WIDTH = 5;
+const SELF_RISE = 36;
+const SELF_REACH = 28;
+const SELF_SPAN = 72;
+const SELF_CORNER = 12;
+// Half a chip at its widest (its CSS caps it at 200px) and at its height.
+const CHIP_HALF = { x: 100, y: 16 };
 
 const round = (value: number): number => Math.round(value * 10) / 10;
 const pair = ({ x, y }: Point): string => `${round(x)} ${round(y)}`;
@@ -50,6 +58,16 @@ export function arrowHead(tip: Point, from: Point): string {
   const right = { x: base.x - side.x, y: base.y - side.y };
 
   return `M ${pair(tip)} L ${pair(left)} L ${pair(right)} Z`;
+}
+
+// Bézier curves stay inside their control points, so these bound the whole line.
+function extentOf(points: readonly Point[], label: Point): Box {
+  const xs = [...points.map((point) => point.x), label.x - CHIP_HALF.x, label.x + CHIP_HALF.x];
+  const ys = [...points.map((point) => point.y), label.y - CHIP_HALF.y, label.y + CHIP_HALF.y];
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+
+  return { x: left, y: top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
 }
 
 const bezierMiddle = (points: readonly [Point, Point, Point, Point]): Point => {
@@ -78,11 +96,13 @@ function forwardRoute(from: Box, to: Box, offset: number): Route {
   const first = { x: start.x + reach, y: start.y + offset * LANE_SPACING };
   const second = { x: end.x - reach, y: end.y + offset * LANE_SPACING };
   const short = stopShort(end, second);
+  const label = bezierMiddle([start, first, second, end]);
 
   return {
     path: `M ${pair(start)} C ${pair(first)} ${pair(second)} ${pair(short)}`,
     head: arrowHead(end, second),
-    label: bezierMiddle([start, first, second, end]),
+    label,
+    extent: extentOf([start, first, second, end], label),
   };
 }
 
@@ -100,11 +120,39 @@ function loopRoute(from: Box, to: Box, lane: number): Route {
     `L ${pair({ x: end.x, y: floor })}`,
     `C ${pair({ x: into.x, y: floor })} ${pair(into)} ${pair(short)}`,
   ].join(' ');
+  const label = { x: (start.x + end.x) / 2, y: floor };
+  const corners = [{ x: out.x, y: floor }, { x: into.x, y: floor }, out, into];
 
   return {
     path,
     head: arrowHead(end, into),
-    label: { x: (start.x + end.x) / 2, y: floor },
+    label,
+    extent: extentOf([start, end, ...corners], label),
+  };
+}
+
+// An arrow back to its own step: a small loop out of the output port, over the card's top right
+// and down onto it, a lane higher for each more.
+export function selfRoute(box: Box, lane = 0): Route {
+  const start = { x: box.x + box.width, y: box.y + PORT_Y };
+  const end = { x: box.x + box.width - SELF_SPAN, y: box.y };
+  const top = box.y - SELF_RISE - lane * LANE_SPACING;
+  const reach = start.x + SELF_REACH;
+  const above = { x: end.x, y: top };
+  const path = [
+    `M ${pair(start)}`,
+    `C ${pair({ x: reach, y: start.y })} ${pair({ x: reach, y: top })} ${pair({ x: start.x - SELF_CORNER, y: top })}`,
+    `L ${pair({ x: end.x + SELF_CORNER, y: top })}`,
+    `Q ${pair(above)} ${pair({ x: end.x, y: top + SELF_CORNER })}`,
+    `L ${pair(stopShort(end, above))}`,
+  ].join(' ');
+  const label = { x: (start.x + end.x) / 2, y: top };
+
+  return {
+    path,
+    head: arrowHead(end, above),
+    label,
+    extent: extentOf([start, end, above, { x: reach, y: top }], label),
   };
 }
 
