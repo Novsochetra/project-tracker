@@ -7,6 +7,7 @@ import styles from './DetailChips.module.css';
 import { DueChip } from './DueChip';
 import { LabelsChip } from './LabelsChip';
 import { SelectChip } from './SelectChip';
+import { TicketStep } from './TicketStep';
 import { useDetailFields } from './useDetailFields';
 
 // Phones show the ticket's details as chips under its title instead of the side panel's card,
@@ -44,6 +45,7 @@ export function DetailChips({ detail }: { detail: TicketDetail }) {
           onChange={fields.setLabels}
         />
       </div>
+      <TicketStep detail={detail} variant="line" />
       <FieldNote draft={assignee} subject="Assignee" id={noteId} />
     </>
   );

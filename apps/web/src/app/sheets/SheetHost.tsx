@@ -10,6 +10,7 @@ import {
   NewTicketSheet,
   SearchSheet,
   StatusManagerSheet,
+  WorkflowSheet,
 } from '../lazyParts';
 import { SheetError } from './SheetError';
 import type { SheetProps, SheetRequest } from './types';
@@ -52,6 +53,8 @@ function RequestedSheet({ request, open, onClose }: SheetProps & { request: Shee
       return <StatusManagerSheet {...sheet} projectKey={request.projectKey} />;
     case 'labels':
       return <LabelManagerSheet {...sheet} projectKey={request.projectKey} />;
+    case 'workflow':
+      return <WorkflowSheet {...sheet} projectKey={request.projectKey} />;
     case 'connect':
       return <ConnectSheet {...sheet} />;
     case 'account':
