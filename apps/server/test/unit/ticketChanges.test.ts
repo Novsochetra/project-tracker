@@ -16,6 +16,7 @@ const ticket: TicketRow = {
   createdAt: 1,
   updatedAt: 1,
   clientId: null,
+  stepId: null,
 };
 
 const today = new Date('2026-10-08T12:00:00');

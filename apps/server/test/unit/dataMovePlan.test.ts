@@ -34,6 +34,8 @@ const NONE: TableCounts = {
   attachments: 0,
   labels: 0,
   ticketLabels: 0,
+  workflowSteps: 0,
+  workflowArrows: 0,
 };
 
 const COUNTS: TableCounts = {
@@ -44,6 +46,8 @@ const COUNTS: TableCounts = {
   attachments: 3,
   labels: 2,
   ticketLabels: 40,
+  workflowSteps: 5,
+  workflowArrows: 4,
 };
 
 const PHOTO: AttachmentRow = {
@@ -169,7 +173,8 @@ describe('targetProblems', () => {
     const problems = targetProblems(state({ existing: COUNTS, sameIds: COUNTS }), true);
     expect(problems).toEqual([
       'The target already has 1 project, 5 statuses, 130 tickets, 1283 activity entries, ' +
-        '3 attachments, 2 labels, 40 ticket labels with the same ids as this data: it was moved there before. Nothing ' +
+        '3 attachments, 2 labels, 40 ticket labels, 5 workflow steps, 4 workflow arrows with the ' +
+        'same ids as this data: it was moved there before. Nothing ' +
         'needs to be moved again.',
     ]);
   });
@@ -219,14 +224,16 @@ describe('summary', () => {
   it('lists what will be copied, numbers lined up', () => {
     expect(planLines(COUNTS, { count: 3, bytes: 272_047 })).toEqual([
       'To copy:',
-      '  projects          1',
-      '  statuses          5',
-      '  tickets         130',
-      '  activities     1283',
-      '  attachments       3',
-      '  labels            2',
-      '  ticket_labels    40',
-      '  files             3 (266 KB)',
+      '  projects            1',
+      '  statuses            5',
+      '  tickets           130',
+      '  activities       1283',
+      '  attachments         3',
+      '  labels              2',
+      '  ticket_labels      40',
+      '  workflow_steps      5',
+      '  workflow_arrows     4',
+      '  files               3 (266 KB)',
       'Not copied: users, sessions, api_tokens, invites, questions, push_subscriptions, push_keys ' +
         '(sign-in, questions and notifications stay with each tracker: set the online owner with ' +
         'owner-set, make new API tokens online and turn notifications on there).',
@@ -252,7 +259,8 @@ describe('summary', () => {
   it('says what was checked, and mentions renamed files only when a text names one', () => {
     expect(checkedLine(COUNTS)).toBe(
       'Checked: the target has every row moved (1 project, 5 statuses, 130 tickets, 1283 ' +
-        "activity entries, 3 attachments, 2 labels, 40 ticket labels) and every attachment's file, at its size. Done.",
+        'activity entries, 3 attachments, 2 labels, 40 ticket labels, 5 workflow steps, 4 workflow ' +
+        "arrows) and every attachment's file, at its size. Done.",
     );
     expect(renamedTextsLine(0)).toEqual([]);
     expect(renamedTextsLine(2)[0]).toMatch(/^2 ticket or comment text\(s\) name a compressed/);

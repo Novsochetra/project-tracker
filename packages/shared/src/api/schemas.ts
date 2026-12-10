@@ -21,6 +21,15 @@ import {
   TICKET_SEARCH_MAX,
   TICKET_TITLE_MAX,
 } from '../domain/ticket';
+import {
+  WORKFLOW_ACTIONS,
+  WORKFLOW_ARROWS_MAX,
+  WORKFLOW_CONDITION_MAX,
+  WORKFLOW_COORDINATE_MAX,
+  WORKFLOW_STEP_INSTRUCTIONS_MAX,
+  WORKFLOW_STEP_NAME_MAX,
+  WORKFLOW_STEPS_MAX,
+} from '../domain/workflow';
 import { toYmd } from '../logic/format';
 
 const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Use a hex color like #5B5BD6');
@@ -216,6 +225,61 @@ export const reviewInput = z.object({
   summary: z.string().trim().min(1).max(REPORT_TEXT_MAX),
 });
 export type ReviewInput = z.input<typeof reviewInput>;
+
+// A canvas drag lands between pixels; the database keeps whole ones.
+const coordinate = z
+  .number()
+  .min(-WORKFLOW_COORDINATE_MAX)
+  .max(WORKFLOW_COORDINATE_MAX)
+  .transform(Math.round);
+
+// Names may be empty here: validateWorkflow says which step needs one.
+const workflowStepInput = z.object({
+  id,
+  statusId: id,
+  name: z
+    .string()
+    .trim()
+    .max(
+      WORKFLOW_STEP_NAME_MAX,
+      `A step's name can be up to ${WORKFLOW_STEP_NAME_MAX} characters.`,
+    ),
+  instructions: z
+    .string()
+    .trim()
+    .max(
+      WORKFLOW_STEP_INSTRUCTIONS_MAX,
+      `A step's instructions can be up to ${WORKFLOW_STEP_INSTRUCTIONS_MAX.toLocaleString('en-US')} characters.`,
+    )
+    .default(''),
+  x: coordinate,
+  y: coordinate,
+});
+
+const workflowArrowInput = z.object({
+  id,
+  fromStepId: id,
+  toStepId: id,
+  action: z.enum(WORKFLOW_ACTIONS),
+  condition: z
+    .string()
+    .trim()
+    .max(WORKFLOW_CONDITION_MAX, `A condition can be up to ${WORKFLOW_CONDITION_MAX} characters.`)
+    .default(''),
+});
+
+// The whole graph, which replaces the saved one. `version` is the one it was edited from, so a
+// save over a newer one is refused (409 `stale`). Positions come from the order.
+export const workflowInput = z.object({
+  version: z.number().int().min(0).max(2_147_483_647),
+  steps: z
+    .array(workflowStepInput)
+    .max(WORKFLOW_STEPS_MAX, `A workflow can have up to ${WORKFLOW_STEPS_MAX} steps.`),
+  arrows: z
+    .array(workflowArrowInput)
+    .max(WORKFLOW_ARROWS_MAX, `A workflow can have up to ${WORKFLOW_ARROWS_MAX} arrows.`),
+});
+export type WorkflowInput = z.input<typeof workflowInput>;
 
 export const listTicketsQuery = z.object({
   status: z.string().max(40).optional(),

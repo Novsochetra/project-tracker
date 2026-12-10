@@ -3,6 +3,7 @@ import {
   DEFAULT_STATUSES,
   STATUS_COLORS,
   findStatusByName,
+  isDoneCategory,
   type Actor,
   type createStatusInput,
   type Status,
@@ -24,6 +25,7 @@ import { inTransaction, notify, type ServiceContext, type UserContext } from './
 import { requireProject, requireStatus } from './lookups';
 import { toStatus } from './mappers';
 import { moveGroupToEnd } from './statusMoves';
+import { addStatusStep, afterStatusBecameDone, afterStatusDeleted } from './statusSteps';
 
 type CreateStatusValues = z.output<typeof createStatusInput>;
 type UpdateStatusValues = z.output<typeof updateStatusInput>;
@@ -64,6 +66,7 @@ export async function createStatus(
       createdAt: ctx.now(),
     };
     await insertStatuses(trx, [row]);
+    await addStatusStep(trx, row, row.createdAt);
     await touchProject(ctx, trx, project.id);
 
     return row;
@@ -87,9 +90,14 @@ export async function updateStatus(
     }
 
     await updateStatusRow(trx, id, changes);
+    const status = { ...current, ...changes };
+    if (changes.category && isDoneCategory(changes.category)) {
+      await afterStatusBecameDone(trx, status);
+    }
+
     await touchProject(ctx, trx, current.projectId);
 
-    return { status: { ...current, ...changes }, changed: true };
+    return { status, changed: true };
   });
   if (outcome.changed) notify(ctx, outcome.status.projectId);
 
@@ -142,6 +150,7 @@ export async function deleteStatus(
       to: () => moveTarget(statuses, current, moveTo),
     });
     await deleteStatusRow(trx, id);
+    await afterStatusDeleted(trx, current.projectId);
     await touchProject(ctx, trx, current.projectId);
 
     return current;

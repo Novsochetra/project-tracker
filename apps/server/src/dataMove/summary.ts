@@ -11,6 +11,8 @@ const LABELS: Record<CopiedTableName, readonly [string, string]> = {
   attachments: ['attachment', 'attachments'],
   labels: ['label', 'labels'],
   ticketLabels: ['ticket label', 'ticket labels'],
+  workflowSteps: ['workflow step', 'workflow steps'],
+  workflowArrows: ['workflow arrow', 'workflow arrows'],
 };
 
 // The table's own name, as the database and the list of tables not copied spell it.

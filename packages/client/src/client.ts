@@ -48,8 +48,8 @@ import type {
 } from '@tracker/shared';
 import { segment } from './asking';
 import type { ReadOptions } from './http';
-import { SearchClient } from './searchClient';
 import type { UploadOptions } from './upload';
+import { WorkflowClient } from './workflowClient';
 
 const attachmentFilePath = (attachmentId: string): string =>
   `/api/attachments/${segment(attachmentId)}/file`;
@@ -61,7 +61,7 @@ const listQuery = (query: ListTicketsQuery) => ({
   label: query.label,
 });
 
-export class TrackerClient extends SearchClient {
+export class TrackerClient extends WorkflowClient {
   listProjects = () => this.http.request<ProjectSummary[]>('GET', '/api/projects');
 
   createProject = (input: CreateProjectInput) =>

@@ -128,20 +128,37 @@ async function leaveQuestion(db: Db, ticketId: string, runId: string): Promise<s
   return id;
 }
 
+// This build writes columns later migrations add (0041's workflow), so the project and its ticket
+// go in as the release before the drop stored them.
+async function leaveTicket(db: Db): Promise<{ projectId: string; ticketId: string }> {
+  const projectId = randomUUID();
+  const statusId = randomUUID();
+  const ticketId = randomUUID();
+  await sql`insert into projects (id, name, key, description, repo, color, next_num, created_at,
+    updated_at) values (${projectId}, 'Mobile', 'MOB', '', '', '#5B5BD6', 2, ${NOW},
+    ${NOW})`.execute(db);
+  await sql`insert into statuses (id, project_id, name, category, color, position, created_at)
+    values (${statusId}, ${projectId}, 'To do', 'todo', '#8E8E99', 0, ${NOW})`.execute(db);
+  await sql`insert into tickets (id, project_id, num, status_id, rank, title, description,
+    priority, assignee, due, created_at, updated_at) values (${ticketId}, ${projectId}, 1,
+    ${statusId}, 0, 'Crash', '', 'medium', '', '', ${NOW}, ${NOW})`.execute(db);
+
+  return { projectId, ticketId };
+}
+
 // A tracker as the release before the drop left it: rows in every Claude-run table around a ticket
 // with a file, a comment made on a line of a run's changes and a question asked during a run.
 async function oldTracker(db: Db, storage: MemoryStorage): Promise<OldTracker> {
   expect((await createMigrator(db, BEFORE_DROP).migrateToLatest()).error).toBeUndefined();
   const app = createApp({ db, storage, events: createBroadcaster() });
-  const { project } = await clientFor(app).createProject({ name: 'Mobile', key: 'MOB' });
-  const ticket = await clientFor(app).createTicket('MOB', { title: 'Crash' });
-  const ticketFile = await leaveFile(db, storage, ticket.id);
+  const { projectId, ticketId } = await leaveTicket(db);
+  const ticketFile = await leaveFile(db, storage, ticketId);
   const chatFile = await leaveFile(db, storage, null);
-  const runId = await leaveRunRows(db, project.id, ticket.id);
-  await leaveLineComment(db, ticket.id, runId);
-  const questionId = await leaveQuestion(db, ticket.id, runId);
+  const runId = await leaveRunRows(db, projectId, ticketId);
+  await leaveLineComment(db, ticketId, runId);
+  const questionId = await leaveQuestion(db, ticketId, runId);
   // A file sent in a chat on the release before 0036 while the deploy that ran 0036 went out.
-  const messageId = await leaveChat(db, project.id, ticket.id);
+  const messageId = await leaveChat(db, projectId, ticketId);
   await sql`update attachments set chat_message_id = ${messageId}
     where id = ${chatFile.id}`.execute(db);
   await sql`update projects set auto_review = 1`.execute(db);

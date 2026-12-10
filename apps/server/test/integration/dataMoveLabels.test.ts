@@ -12,7 +12,7 @@ describe.each(DIALECTS)('moving a tracker with labels into %s', (dialect) => {
     const { ok, lines } = await moveData(source, target);
 
     expect(ok).toBe(true);
-    expect(lines).toEqual(expect.arrayContaining(['  labels         1', '  ticket_labels  1']));
+    expect(lines).toEqual(expect.arrayContaining(['  labels           1', '  ticket_labels    1']));
     const client = clientFor(
       createApp({ db: target.db, storage: target.storage, events: createBroadcaster() }),
     );
