@@ -36,7 +36,7 @@ describe.each(DIALECTS)('moving a tracker with labels into %s', (dialect) => {
     const { ok, lines } = await moveData(source, target);
 
     expect(ok).toBe(true);
-    expect(lines).toEqual(expect.arrayContaining(['  labels         2']));
+    expect(lines).toEqual(expect.arrayContaining(['  labels           2']));
     const rows = await target.db
       .selectFrom('labels')
       .select(['id', 'createdByAgent'])
