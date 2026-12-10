@@ -10,17 +10,23 @@ import {
   type TicketPlaceInput,
 } from '@tracker/shared';
 import type { Db, StatusRow, TicketRow } from '../db/schema';
+import type { WorkflowStepRow } from '../db/workflowTables';
 import { listGroupRanks } from '../repositories/tickets';
+import { listStepRows } from '../repositories/workflowSteps';
 import { inTransaction, notify, type UserContext } from './context';
 import { findNamedTickets, nameTickets, type ProjectTickets } from './namedTickets';
-import { statusChangedText } from './statusEvents';
+import { placeName, statusChangedText } from './statusEvents';
 import { assertMayEnter, eventEntry, writeTicket } from './ticketWrites';
 
 interface Placement {
   ticket: TicketRow;
   projectKey: string;
   status: StatusRow;
+  // Null for the status's first step, where a move to Done always lands.
+  step: WorkflowStepRow | null;
   rank: number;
+  // What the move's event calls it (placeName).
+  name: string;
 }
 
 interface ProjectMoves {
@@ -29,28 +35,28 @@ interface ProjectMoves {
 }
 
 // Checked and written as a move from the status menu is, so no caller moves a ticket to Done for
-// an agent and the activity reads the same. Only while the ticket is still in the status it was
-// read in: on Postgres, one someone moved meanwhile refuses the whole request (409) rather than
-// being moved again on top of that.
+// an agent and the activity reads the same. Only while the ticket is still at the status and step
+// it was read at: on Postgres, one someone moved meanwhile refuses the whole request (409) rather
+// than being moved again on top of that.
 async function place(
   trx: Db,
   ctx: UserContext,
   actor: Actor,
   placement: Placement,
 ): Promise<MovedTicket> {
-  const { ticket, status, rank } = placement;
+  const { ticket, status, step, rank } = placement;
   assertMayEnter(actor, status);
   await writeTicket(trx, ctx.now, {
     ticket,
     actor,
-    changes: { statusId: status.id, rank },
-    entries: [eventEntry(statusChangedText(status.name))],
+    changes: { statusId: status.id, stepId: step?.id ?? null, rank },
+    entries: [eventEntry(statusChangedText(placement.name))],
     guardStatus: true,
   });
 
   return {
     key: formatTicketKey(placement.projectKey, ticket.num),
-    from: { statusId: ticket.statusId, rank: ticket.rank },
+    from: { statusId: ticket.statusId, stepId: ticket.stepId, rank: ticket.rank },
   };
 }
 
@@ -76,9 +82,8 @@ async function moveProjectToDone(
   const moved: MovedTicket[] = [];
   for (const ticket of leaving) {
     const rank = ranks.get(ticket.id) ?? ticket.rank;
-    moved.push(
-      await place(trx, ctx, actor, { ticket, projectKey: project.key, status: done, rank }),
-    );
+    const placement = { ticket, projectKey: project.key, status: done, step: null, rank };
+    moved.push(await place(trx, ctx, actor, { ...placement, name: done.name }));
   }
 
   return { projectId: project.id, moved };
@@ -137,14 +142,54 @@ const byTicketKey = (groups: readonly ProjectTickets[]): Map<string, Found> =>
     ),
   );
 
+// Each project's steps read once, however many of its tickets go back.
+function stepsReader(trx: Db): (projectId: string) => Promise<WorkflowStepRow[]> {
+  const read = new Map<string, Promise<WorkflowStepRow[]>>();
+
+  return (projectId) => {
+    const steps = read.get(projectId) ?? listStepRows(trx, projectId);
+    read.set(projectId, steps);
+
+    return steps;
+  };
+}
+
+// The step the ticket was at, while the workflow still has it in that status; a step deleted or
+// moved to another status since, or one of another project, puts it at the status's first step.
+function stepBack(
+  steps: readonly WorkflowStepRow[],
+  status: StatusRow,
+  stepId: string | null | undefined,
+): Pick<Placement, 'step' | 'name'> {
+  const inStatus = steps.filter((step) => step.statusId === status.id);
+  const step = inStatus.find((candidate) => candidate.id === stepId) ?? null;
+
+  return { step, name: placeName(status.name, step, inStatus.length) };
+}
+
+type ReadSteps = ReturnType<typeof stepsReader>;
+
 // An undo only takes a ticket out of Done: one moved on since stays where someone put it.
-function placeBack(found: Found | undefined, target: TicketPlaceInput): Placement | null {
+async function placeBack(
+  readSteps: ReadSteps,
+  found: Found | undefined,
+  target: TicketPlaceInput,
+): Promise<Placement | null> {
   if (!found || !isDoneIn(found.group.statuses, found.ticket.statusId)) return null;
 
-  const status = found.group.statuses.find((candidate) => candidate.id === target.statusId);
+  const { group, ticket } = found;
+  const status = group.statuses.find((candidate) => candidate.id === target.statusId);
   if (!status || isDoneCategory(status.category)) return null;
 
-  return { ticket: found.ticket, projectKey: found.group.project.key, status, rank: target.rank };
+  const steps = await readSteps(group.project.id);
+
+  return {
+    ticket,
+    projectKey: group.project.key,
+    status,
+    rank: target.rank,
+    ...stepBack(steps, status, target.stepId),
+  };
 }
 
 // One at a time in the order given, so the caller decides which ticket is updated last: Ready for
@@ -157,9 +202,10 @@ export async function undoMoveToDone(
   const tickets = nameTickets(places, (each) => each.key);
   const results = await inTransaction(ctx, async (trx) => {
     const found = byTicketKey(await findNamedTickets(trx, ctx.scope, tickets.named));
+    const readSteps = stepsReader(trx);
     const moves: ProjectMoves[] = [];
     for (const { key, value } of tickets.named) {
-      const back = placeBack(found.get(key), value);
+      const back = await placeBack(readSteps, found.get(key), value);
       if (!back) continue;
 
       moves.push({ projectId: back.ticket.projectId, moved: [await place(trx, ctx, actor, back)] });

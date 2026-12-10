@@ -71,8 +71,8 @@ describe.each(DIALECTS)('moving tickets to Done in one step (%s)', (dialect) => 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       moved: [
-        { key: 'WEB-1', from: { statusId: statusId(website, 'reviewed'), rank: 0 } },
-        { key: 'MOB-1', from: { statusId: statusId(mobile, 'reviewed'), rank: 0 } },
+        { key: 'WEB-1', from: { statusId: statusId(website, 'reviewed'), stepId: null, rank: 0 } },
+        { key: 'MOB-1', from: { statusId: statusId(mobile, 'reviewed'), stepId: null, rank: 0 } },
       ],
       skipped: [],
     });
@@ -128,7 +128,9 @@ describe.each(DIALECTS)('moving tickets to Done in one step (%s)', (dialect) => 
     ]);
 
     expect(res.body).toEqual({
-      moved: [{ key: 'MOB-1', from: { statusId: statusId(mobile, 'reviewed'), rank: 0 } }],
+      moved: [
+        { key: 'MOB-1', from: { statusId: statusId(mobile, 'reviewed'), stepId: null, rank: 0 } },
+      ],
       skipped: ['MOB-2', 'MOB-99', 'NOPE-1', 'not a key', 'WEB-1'],
     });
     const stayed = await api.client().getTicket('MOB-2');
@@ -283,7 +285,9 @@ describe.each(DIALECTS)('moving tickets to Done in one step (%s)', (dialect) => 
     ]);
 
     expect(res).toEqual({
-      moved: [{ key: 'MOB-1', from: { statusId: statusId(mobile, 'done'), rank: 0 } }],
+      moved: [
+        { key: 'MOB-1', from: { statusId: statusId(mobile, 'done'), stepId: null, rank: 0 } },
+      ],
       skipped: ['MOB-2', 'MOB-3', 'MOB-4', 'MOB-9'],
     });
     expect(await keysIn('MOB', 'Reviewed')).toEqual(['MOB-1']);
