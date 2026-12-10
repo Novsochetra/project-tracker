@@ -7,6 +7,7 @@ import { claimTicket } from '../../src/tools/claimTicket';
 import { createLabel } from '../../src/tools/createLabel';
 import { createTicket } from '../../src/tools/createTicket';
 import { getTicket } from '../../src/tools/getTicket';
+import { getWorkflow } from '../../src/tools/getWorkflow';
 import { listProjects } from '../../src/tools/listProjects';
 import { listStatuses } from '../../src/tools/listStatuses';
 import { listTickets } from '../../src/tools/listTickets';
@@ -93,6 +94,18 @@ describe('prepareCommand', () => {
       tool: listTickets,
       input: { project: 'MOB', status: 'In progress', category: 'in_progress', query: 'crash' },
     });
+  });
+
+  it('tickets --reviewable lists the work waiting for review', () => {
+    expect(prepare('tickets', 'mob', '--reviewable').input).toEqual({
+      project: 'MOB',
+      reviewable: true,
+    });
+  });
+
+  it('workflow <PROJECT>', () => {
+    expect(prepare('workflow', 'mob')).toEqual({ tool: getWorkflow, input: { project: 'MOB' } });
+    expect(usageError(['workflow']).message).toBe('Missing <PROJECT>.');
   });
 
   it('show <KEY>', () => {
@@ -223,6 +236,19 @@ describe('prepareCommand', () => {
     );
   });
 
+  it('move --step moves a ticket to a workflow step, with or without its status', () => {
+    expect(prepare('move', 'MOB-3', '--step', 'Write tests')).toEqual({
+      tool: moveTicket,
+      input: { ticket: 'MOB-3', step: 'Write tests' },
+    });
+    expect(prepare('move', 'MOB-3', 'In', 'progress', '--step', 'Write tests').input).toStrictEqual(
+      { ticket: 'MOB-3', status: 'In progress', step: 'Write tests' },
+    );
+    expect(usageError(['update', 'MOB-3', '--step', 'x']).message).toBe(
+      '"update" has no --step option.',
+    );
+  });
+
   it('comment <KEY> <TEXT…> joins the words of the text', () => {
     expect(prepare('comment', 'MOB-3', 'Blocked', 'on', 'the', 'API')).toEqual({
       tool: addComment,
@@ -245,6 +271,35 @@ describe('prepareCommand', () => {
   it('claim <PROJECT> claims the next ticket and claim <KEY> a specific one', () => {
     expect(prepare('claim', 'mob')).toEqual({ tool: claimNextTicket, input: { project: 'MOB' } });
     expect(prepare('claim', 'mob-3')).toEqual({ tool: claimTicket, input: { ticket: 'MOB-3' } });
+  });
+
+  it('--to names the step to go to on claim, submit and review', () => {
+    expect(prepare('claim', 'MOB-3', '--to', 'Write tests')).toEqual({
+      tool: claimTicket,
+      input: { ticket: 'MOB-3', to: 'Write tests' },
+    });
+    expect(prepare('submit', 'MOB-3', '--summary', 'Done', '--to', 'Design review').input).toEqual({
+      ticket: 'MOB-3',
+      summary: 'Done',
+      to: 'Design review',
+    });
+    const review = ['review', 'MOB-3', '--verdict', 'approved', '--rating', '5', '--summary', 'ok'];
+    expect(prepare(...review, '--to', 'Reviewed').input).toEqual({
+      ticket: 'MOB-3',
+      verdict: 'approved',
+      rating: 5,
+      summary: 'ok',
+      to: 'Reviewed',
+    });
+    expect(usageError(['move', 'MOB-3', 'To do', '--to', 'x']).message).toBe(
+      '"move" has no --to option.',
+    );
+  });
+
+  it('claim <PROJECT> --to fails: --to needs a ticket', () => {
+    expect(usageError(['claim', 'MOB', '--to', 'Write tests']).message).toBe(
+      'ticket: Use a ticket key like MOB-3.',
+    );
   });
 
   it('submit <KEY>', () => {
@@ -288,7 +343,11 @@ describe('usage errors', () => {
     [[], 'Missing command.', undefined],
     [['launch'], 'Unknown command "launch".', undefined],
     [['show'], 'Missing <KEY>.', 'show <KEY>'],
-    [['move', 'MOB-3'], 'Missing <STATUS NAME>.', 'move <KEY> <STATUS NAME…> [--reopen]'],
+    [
+      ['move', 'MOB-3'],
+      'Pass a status or a step to move the ticket to.',
+      'move <KEY> [STATUS NAME…] [--step NAME] [--reopen]',
+    ],
     [['show', 'MOB-3', 'MOB-4'], 'Unexpected argument "MOB-4".', 'show <KEY>'],
     [['projects', '--title', 'x'], '"projects" has no --title option.', 'projects'],
     [['create', 'MOB'], 'Missing --title.', createUsage()],
@@ -296,7 +355,7 @@ describe('usage errors', () => {
     [
       ['submit', 'MOB-3'],
       'Missing --summary.',
-      'submit <KEY> --summary S [--files F] [--output O] [--next N]',
+      'submit <KEY> --summary S [--files F] [--output O] [--next N] [--to STEP]',
     ],
   ])('%j', (argv, message, usage) => {
     const error = usageError(argv);

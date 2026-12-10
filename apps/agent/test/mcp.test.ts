@@ -11,6 +11,7 @@ import { attachment, detail, projectSummary, statuses, ticket } from './fixtures
 const TOOL_NAMES = [
   'list_projects',
   'list_statuses',
+  'get_workflow',
   'list_tickets',
   'get_ticket',
   'create_ticket',
@@ -57,7 +58,7 @@ describe('MCP server', () => {
     expect(tools.map((tool) => tool.name)).toEqual(TOOL_NAMES);
     for (const tool of tools) expect(tool.description?.length).toBeGreaterThan(80);
     const move = tools.find((tool) => tool.name === 'move_ticket');
-    expect(move?.inputSchema.required).toEqual(['ticket', 'status']);
+    expect(move?.inputSchema.required).toEqual(['ticket']);
     expect(move?.annotations?.readOnlyHint).toBe(false);
     const get = tools.find((tool) => tool.name === 'get_ticket');
     expect(get?.annotations?.readOnlyHint).toBe(true);
@@ -218,7 +219,7 @@ describe('MCP server', () => {
       arguments: { project: 'MOB' },
     });
     expect(result.messages[0]?.content).toMatchObject({
-      text: expect.stringContaining('category "in_review"'),
+      text: expect.stringContaining('reviewable true'),
     });
   });
 });

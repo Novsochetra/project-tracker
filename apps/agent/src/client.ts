@@ -6,6 +6,7 @@ export type TrackerApi = Pick<
   | 'getSession'
   | 'listProjects'
   | 'getProject'
+  | 'getWorkflow'
   | 'listTickets'
   | 'getTicket'
   | 'createTicket'

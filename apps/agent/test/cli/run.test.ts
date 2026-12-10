@@ -46,7 +46,16 @@ describe('tracker help', () => {
   });
 
   it('documents every command and the global flags', () => {
-    for (const command of ['projects', 'statuses', 'tickets', 'show', 'create', 'update', 'move']) {
+    for (const command of [
+      'projects',
+      'statuses',
+      'workflow',
+      'tickets',
+      'show',
+      'create',
+      'update',
+      'move',
+    ]) {
       expect(USAGE).toContain(`\n  ${command}`);
     }
 
@@ -55,6 +64,10 @@ describe('tracker help', () => {
     }
 
     for (const flag of ['--url URL', '--as NAME', '--token TOKEN', '--json', '--version']) {
+      expect(USAGE).toContain(flag);
+    }
+
+    for (const flag of ['claim <PROJECT|KEY> [--to STEP]', '[--step NAME]', '[--reviewable]']) {
       expect(USAGE).toContain(flag);
     }
 
@@ -111,7 +124,7 @@ describe('tracker <command>', () => {
     const tracker = fakeClient({ claimNext: returns(null) });
     expect(await cli(['claim', 'MOB'], tracker)).toMatchObject({
       code: EXIT_OK,
-      stdout: 'No tickets to claim in MOB: nothing is waiting in a To do status.',
+      stdout: 'No tickets to claim in MOB: no ticket is at a step that a claim move leaves.',
     });
     expect((await cli(['claim', 'MOB', '--json'], tracker)).stdout).toBe('null');
   });

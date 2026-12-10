@@ -28,6 +28,9 @@ export const COMMAND_OPTIONS = {
   verdict: { type: 'string' },
   rating: { type: 'string' },
   reopen: { type: 'boolean' },
+  to: { type: 'string' },
+  step: { type: 'string' },
+  reviewable: { type: 'boolean' },
 } as const satisfies NonNullable<ParseArgsConfig['options']>;
 
 export type CommandOption = keyof typeof COMMAND_OPTIONS;
